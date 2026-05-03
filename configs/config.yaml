@@ -1,0 +1,106 @@
+# configs/config.yaml — Configurações globais do projeto TextAge-PT
+
+project:
+  name: "TextAge-PT"
+  language: "pt-BR"
+  version: "0.1.0"
+
+# Definição das classes
+labels:
+  underage:
+    label: "underage"
+    age_max: 17        # < 18 anos
+  of_age:
+    label: "of_age"
+    age_min: 18        # >= 18 anos
+
+# Fontes de dados e seus metadados
+sources:
+  childes_pt:
+    enabled: true
+    type: "spoken"
+    age_range: [1, 12]
+    underage: true
+    raw_path: "data/raw/childes_pt/"
+    processed_path: "data/processed/childes_pt.csv"
+    url: "https://childes.talkbank.org/access/Other/Portuguese/"
+
+  poki_pt:
+    enabled: false      # aguardando fonte equivalente em PT
+    type: "written"
+    age_range: [6, 17]
+    underage: true
+    raw_path: "data/raw/poki_pt/"
+    processed_path: "data/processed/poki_pt.csv"
+
+  redacoes_escolares:
+    enabled: false
+    type: "written"
+    age_range: [14, 17]
+    underage: true
+    raw_path: "data/raw/redacoes/"
+    processed_path: "data/processed/redacoes.csv"
+
+  twitter_br:
+    enabled: false      # requer credenciais de API
+    type: "social_media"
+    age_range: [18, 80]
+    underage: false
+    raw_path: "data/raw/twitter/"
+    processed_path: "data/processed/twitter.csv"
+
+  corpus_brasileiro:
+    enabled: true
+    type: "written"
+    age_range: [18, 80]
+    underage: false
+    raw_path: "data/raw/corpus_br/"
+    processed_path: "data/processed/corpus_br.csv"
+    url: "https://www.corpusbrasileiro.pucsp.br/"
+
+# Limpeza de texto
+cleaning:
+  min_sentence_length: 5        # palavras mínimas por sentença
+  max_sentence_length: 200      # palavras máximas por sentença
+  remove_urls: true
+  remove_emojis: false          # emojis podem ser features relevantes
+  remove_numbers: false
+  lowercase: false              # manter capitalização como feature
+  language_filter: "pt"         # descartar sentenças não identificadas como PT
+
+# Divisão do dataset
+split:
+  train: 0.70
+  validation: 0.15
+  test: 0.15
+  stratify: true                # estratificar por label
+  random_seed: 42
+
+# Modelagem
+modeling:
+  baseline:
+    model: "naive_bayes"
+    vectorizer: "tfidf"
+    max_features: 50000
+    ngram_range: [1, 2]
+
+  transformer_1:
+    model_name: "neuralmind/bert-base-portuguese-cased"  # BERTimbau
+    max_length: 128
+    batch_size: 32
+    learning_rate: 2.0e-5
+    epochs: 3
+
+  transformer_2:
+    model_name: "microsoft/mdeberta-v3-base"
+    max_length: 128
+    batch_size: 16
+    learning_rate: 2.0e-5
+    epochs: 3
+
+# Paths de saída
+output:
+  dataset_final: "data/final/textage_pt.csv"
+  dataset_parquet: "data/final/textage_pt.parquet"
+  results_dir: "outputs/results/"
+  plots_dir: "outputs/plots/"

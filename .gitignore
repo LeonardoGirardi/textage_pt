@@ -1,0 +1,32 @@
+cat > .gitignore << 'EOF'
+# Ambiente virtual
+.venv/
+
+# Dados — pesados demais para o GitHub
+data/raw/
+data/processed/
+data/final/
+
+# Caches
+__pycache__/
+*.pyc
+.cache/
+*.egg-info/
+
+# Repositório clonado pelo script
+data/raw/essay_br_repo/
+
+# Outputs gerados
+outputs/
+
+# Hugging Face e Kaggle cache
+~/.cache/
+
+# IDEs
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+EOF
