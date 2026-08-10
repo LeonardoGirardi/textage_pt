@@ -1,9 +1,14 @@
 """
 src/collection/collect_essay_br.py
 
-Coleta redações do Essay-BR segmentadas em sentenças individuais.
-Fonte: https://github.com/lplnufpi/essay-br (versão estendida)
-Faixa etária: 14–17 anos → idade central: 15
+Coleta redações do Essay-BR (corpus de redações de alunos brasileiros).
+Fonte: https://github.com/lplnufpi/essay-br
+
+Conforme metodologia (seção 6.4), não há idade explícita disponível para
+fontes escolares; todas as entradas recebem underage = True por natureza
+da fonte e age = NaN (seção 6.5 reconhece essa ausência como esperada).
+
+Schema de saída (Tabela 1): text, underage, age, source, language.
 """
 
 import ast
@@ -12,21 +17,16 @@ import subprocess
 from pathlib import Path
 import pandas as pd
 
-IDADE_ENSINO_MEDIO = 15
 REPO_URL  = "https://github.com/lplnufpi/essay-br.git"
 CLONE_DIR = Path("data/raw/essay_br_repo")
 
-# limites por sentença após segmentação
-MIN_WORDS = 5
+# Limites por sentença após segmentação (mínimo conforme seção 6.3)
+MIN_WORDS = 3
 MAX_WORDS = 80
 
 
 def segment_into_sentences(text: str) -> list[str]:
-    """
-    Segmenta texto em sentenças usando pontuação.
-    Retorna lista de sentenças limpas.
-    """
-    # divide por . ! ? seguidos de espaço ou fim de string
+    """Segmenta texto em sentenças por pontuação terminal."""
     sentences = re.split(r'(?<=[.!?])\s+', text.strip())
     result = []
     for s in sentences:
@@ -38,7 +38,7 @@ def segment_into_sentences(text: str) -> list[str]:
 
 
 def flatten_essay(text: str) -> str:
-    """Converte lista de parágrafos em texto corrido."""
+    """Converte lista de parágrafos (formato original) em texto corrido."""
     text = str(text).strip()
     try:
         parsed = ast.literal_eval(text)
@@ -51,7 +51,8 @@ def flatten_essay(text: str) -> str:
 
 
 def collect_essay_br(output_path: str = "data/processed/essay_br.csv") -> pd.DataFrame:
-    # 1. Clona o repositório se ainda não existe
+    """Clona o repositório (se necessário) e gera o CSV intermediário."""
+
     if not CLONE_DIR.exists():
         print("⬇️  Clonando repositório Essay-BR...")
         result = subprocess.run(
@@ -65,7 +66,6 @@ def collect_essay_br(output_path: str = "data/processed/essay_br.csv") -> pd.Dat
     else:
         print(f"✓ Repositório já existe em '{CLONE_DIR}'")
 
-    # 2. Carrega os arquivos de dados
     data_files = [
         f for f in CLONE_DIR.rglob("*.csv")
         if ".git" not in str(f) and "prompts" not in f.name
@@ -75,7 +75,7 @@ def collect_essay_br(output_path: str = "data/processed/essay_br.csv") -> pd.Dat
     for f in data_files:
         try:
             df = pd.read_csv(f, encoding="utf-8", on_bad_lines="skip")
-            print(f"  ✓ {f.name}: {len(df):,} redações | colunas: {list(df.columns)}")
+            print(f"  ✓ {f.name}: {len(df):,} redações")
             dfs.append(df)
         except Exception as e:
             print(f"  ✗ {f.name}: {e}")
@@ -85,50 +85,55 @@ def collect_essay_br(output_path: str = "data/processed/essay_br.csv") -> pd.Dat
 
     df = pd.concat(dfs, ignore_index=True)
 
-    # 3. Identifica coluna de texto
     text_col = _find_column(df, ["essay", "text", "texto", "redacao", "redação", "content"])
     if text_col is None:
         print(f"⚠️  Coluna de texto não encontrada. Colunas: {list(df.columns)}")
         return pd.DataFrame()
 
     print(f"\n  Coluna de texto: '{text_col}'")
-    print("  Convertendo e segmentando em sentenças...")
+    print("  Segmentando em sentenças...")
 
-    # 4. Flatten + segmentação
     records = []
-    for raw_text in df[text_col]:
+    for essay_idx, raw_text in enumerate(df[text_col]):
         full_text = flatten_essay(raw_text)
-        sentences = segment_into_sentences(full_text)
-        for sent in sentences:
+        # group_id identifica a redação de origem: usado no split
+        # treino/val/teste para manter todas as sentenças de uma mesma
+        # redação no mesmo conjunto (evita vazamento de dados).
+        group_id = f"essay_br::{essay_idx}"
+        for sent in segment_into_sentences(full_text):
             records.append({
-                "sentence": sent,
-                "age":      IDADE_ENSINO_MEDIO,
+                "text":     sent,
                 "underage": True,
+                "age":      pd.NA,   # Seção 6.4: idade ausente em fontes escolares
                 "source":   "essay_br",
                 "language": "pt-BR",
+                "group_id": group_id,
             })
 
-    df_final = pd.DataFrame(records)
-    df_final = df_final.drop_duplicates(subset=["sentence"]).reset_index(drop=True)
+    # Schema da Tabela 1 + group_id (metadado interno para o split)
+    df_final = pd.DataFrame(records, columns=["text", "underage", "age", "source", "language", "group_id"])
 
-    # estatísticas de comprimento
-    n_words = df_final["sentence"].str.split().str.len()
+    # Remoção de duplicatas conforme seção 6.3
+    df_final = df_final.drop_duplicates(subset=["text"]).reset_index(drop=True)
+
+    n_words = df_final["text"].str.split().str.len()
 
     print(f"\n{'='*50}")
     print(f"Redações originais : {len(df):,}")
     print(f"Sentenças geradas  : {len(df_final):,}")
-    print(f"Média por redação  : {len(df_final)/len(df):.1f} sentenças")
-    print(f"Palavras/sentença  : {n_words.mean():.1f} média | {n_words.min()}–{n_words.max()} range")
-    print(f"Idade atribuída    : {IDADE_ENSINO_MEDIO} anos (média ensino médio)")
-    print(f"Label              : underage=True")
+    if len(df) > 0:
+        print(f"Média por redação  : {len(df_final)/len(df):.1f} sentenças")
+    print(f"Palavras/sentença  : {n_words.mean():.1f} média | {n_words.min()}-{n_words.max()} range")
+    print(f"Label              : underage=True; age=NaN")
     print(f"{'='*50}")
 
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     df_final.to_csv(out, index=False)
     print(f"\n✅ Salvo em '{out}'")
+
     print("\nAmostra:")
-    print(df_final["sentence"].head(5).to_string(index=False))
+    print(df_final[["text", "underage"]].head(5).to_string(index=False))
 
     return df_final
 
@@ -144,4 +149,7 @@ def _find_column(df, candidates):
 
 
 if __name__ == "__main__":
+    import time
+    _t0 = time.perf_counter()
     collect_essay_br()
+    print(f"\n⏱️  Tempo total de execução: {time.perf_counter() - _t0:.1f}s")

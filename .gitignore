@@ -1,4 +1,3 @@
-cat > .gitignore << 'EOF'
 # Ambiente virtual
 .venv/
 
@@ -26,7 +25,9 @@ outputs/
 .vscode/
 .idea/
 
+# Configs locais de ferramentas (não fazem parte do projeto)
+.claudeignore
+
 # OS
 .DS_Store
 Thumbs.db
-EOF

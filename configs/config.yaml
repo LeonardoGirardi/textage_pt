@@ -14,66 +14,59 @@ labels:
     label: "of_age"
     age_min: 18        # >= 18 anos
 
-# Fontes de dados e seus metadados
+# Fontes de dados ativas
 sources:
   childes_pt:
-    enabled: true
     type: "spoken"
-    age_range: [1, 12]
+    age_range: [0, 9]
     underage: true
     raw_path: "data/raw/childes_pt/"
     processed_path: "data/processed/childes_pt.csv"
-    url: "https://childes.talkbank.org/access/Other/Portuguese/"
+    url: "https://childes.talkbank.org/access/Romance/Portuguese/"
 
-  poki_pt:
-    enabled: false      # aguardando fonte equivalente em PT
+  essays_5ano:
     type: "written"
-    age_range: [6, 17]
+    age_range: [10, 10]
     underage: true
-    raw_path: "data/raw/poki_pt/"
-    processed_path: "data/processed/poki_pt.csv"
+    raw_path: "data/raw/essays_5ano/"
+    processed_path: "data/processed/essays_5ano.csv"
+    url: "https://www.kaggle.com/datasets/moesiof/portuguese-narrative-essays"
 
-  redacoes_escolares:
-    enabled: false
+  essay_br:
     type: "written"
-    age_range: [14, 17]
+    age_range: [15, 15]
     underage: true
-    raw_path: "data/raw/redacoes/"
-    processed_path: "data/processed/redacoes.csv"
+    raw_path: "data/raw/essay_br_repo/"
+    processed_path: "data/processed/essay_br.csv"
+    url: "https://github.com/lplnufpi/essay-br"
 
-  twitter_br:
-    enabled: false      # requer credenciais de API
-    type: "social_media"
-    age_range: [18, 80]
-    underage: false
-    raw_path: "data/raw/twitter/"
-    processed_path: "data/processed/twitter.csv"
-
-  corpus_brasileiro:
-    enabled: true
+  b2w_reviews:
     type: "written"
-    age_range: [18, 80]
+    age_range: [18, 100]
     underage: false
-    raw_path: "data/raw/corpus_br/"
-    processed_path: "data/processed/corpus_br.csv"
-    url: "https://www.corpusbrasileiro.pucsp.br/"
+    processed_path: "data/processed/b2w_adults.csv"
+    url: "https://github.com/americanas-tech/b2w-reviews01"
 
-# Limpeza de texto
+# Limpeza de texto (seção 6.3 do artigo)
 cleaning:
-  min_sentence_length: 5        # palavras mínimas por sentença
-  max_sentence_length: 200      # palavras máximas por sentença
+  min_sentence_length: 3        # mínimo de tokens por entrada (seção 6.3)
+  max_sentence_length: 80       # palavras máximas por sentença
   remove_urls: true
-  remove_emojis: false          # emojis podem ser features relevantes
+  remove_emojis: true           # seção 6.3 lista emojis como ruído a remover
   remove_numbers: false
-  lowercase: false              # manter capitalização como feature
-  language_filter: "pt"         # descartar sentenças não identificadas como PT
+  lowercase: false              # manter capitalização como feature (modelos cased)
+  language_filter: true         # seção 6.3: descarta entradas não-português (langdetect)
+  language_filter_min_tokens: 6 # abaixo disso, langdetect não é confiável — mantém sem checar
+                                 # (evita falsos positivos, sobretudo em utterances curtas do CHILDES-PT)
 
-# Divisão do dataset
+# Divisão do dataset (treino/validação/teste)
 split:
   train: 0.70
   validation: 0.15
   test: 0.15
-  stratify: true                # estratificar por label
+  stratify: true                # preserva a proporção de underage em cada partição
+  group_by: "group_id"          # split por autor/documento/sessão — evita vazamento
+                                 # de dados entre partições (ver src/modeling/split_data.py)
   random_seed: 42
 
 # Modelagem
