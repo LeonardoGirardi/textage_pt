@@ -1,0 +1,187 @@
+"""
+src/modeling/train_transformer_local.py
+
+Fine-tuning de transformer (BERTimbau ou mDeBERTa) rodando LOCAL, pra
+quando tem GPU NVIDIA disponível (CUDA nativo, sem a dor de cabeça de
+compatibilidade que tivemos tentando ROCm/AMD — ver notebooks/
+finetune_transformer_colab.ipynb pro relato disso). Pensado pro notebook
+com RTX 3050 4GB — por isso o batch por GPU é pequeno (8) com gradient
+accumulation (4 passos) pra manter o batch EFETIVO em 32, igual ao
+configs/config.yaml. Ajuste BATCH_SIZE/GRAD_ACCUM se sua GPU aguentar
+mais ou menos.
+
+Roda igual ao src/modeling/train_baseline.py em espírito: script
+isolado, não mexe no resto do pipeline, fácil de rodar de novo ou
+descartar.
+
+Pré-requisitos:
+    pip install torch              # build padrão já traz CUDA
+    pip install transformers accelerate
+
+Uso:
+    python scripts/check_gpu.py                 # confirma que a GPU aparece antes
+    python src/modeling/train_transformer_local.py
+
+Lê: data/final/textage_pt_{train,val,test}.csv (rodar da raiz do projeto)
+Gera: outputs/results/transformer_<modelo>_relatorio.txt
+"""
+
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+import yaml
+from sklearn.metrics import accuracy_score, f1_score
+from torch.utils.data import Dataset
+from transformers import (
+    AutoModelForSequenceClassification,
+    AutoTokenizer,
+    Trainer,
+    TrainingArguments,
+)
+
+# ==== CONFIG — mude aqui pra trocar de modelo ou de escala ====
+MODEL_NAME = "neuralmind/bert-base-portuguese-cased"  # BERTimbau. mDeBERTa: "microsoft/mdeberta-v3-base"
+MAX_LENGTH = 128
+BATCH_SIZE = 8            # por GPU — pequeno de propósito pra caber em 4GB VRAM
+GRAD_ACCUM_STEPS = 4      # 8 x 4 = 32, batch efetivo igual ao config.yaml
+LEARNING_RATE = 2e-5
+EPOCHS = 3
+
+SMOKE_TEST = True          # True = valida o pipeline rápido antes do treino completo
+SMOKE_TRAIN_N = 2000
+SMOKE_VAL_N = 500
+SMOKE_EPOCHS = 1
+
+
+def load_config(path: str = "configs/config.yaml") -> dict:
+    with open(path, "r") as f:
+        return yaml.safe_load(f)
+
+
+class TextAgeDataset(Dataset):
+    def __init__(self, texts, labels, tokenizer, max_length):
+        self.encodings = tokenizer(
+            list(texts.astype(str)), truncation=True, padding="max_length", max_length=max_length
+        )
+        self.labels = list(labels.astype(int))
+
+    def __len__(self):
+        return len(self.labels)
+
+    def __getitem__(self, idx):
+        item = {k: torch.tensor(v[idx]) for k, v in self.encodings.items()}
+        item["labels"] = torch.tensor(self.labels[idx])
+        return item
+
+
+def compute_metrics(eval_pred):
+    logits, labels = eval_pred
+    preds = np.argmax(logits, axis=1)
+    return {
+        "accuracy": accuracy_score(labels, preds),
+        "f1_macro": f1_score(labels, preds, average="macro"),
+        "f1_menor": f1_score(labels, preds, pos_label=1),
+    }
+
+
+def main():
+    t0 = time.perf_counter()
+
+    print(f"GPU disponível: {torch.cuda.is_available()}")
+    if torch.cuda.is_available():
+        print(f"Dispositivo: {torch.cuda.get_device_name(0)}")
+    else:
+        print("⚠️  Nenhuma GPU detectada — isso vai ser MUITO lento em CPU. Rode")
+        print("   scripts/check_gpu.py primeiro pra diagnosticar antes de continuar.")
+
+    print("\n📂 Carregando splits...")
+    train = pd.read_csv("data/final/textage_pt_train.csv", low_memory=False)
+    val = pd.read_csv("data/final/textage_pt_val.csv", low_memory=False)
+    test = pd.read_csv("data/final/textage_pt_test.csv", low_memory=False)
+
+    if SMOKE_TEST:
+        train = train.sample(min(SMOKE_TRAIN_N, len(train)), random_state=42).reset_index(drop=True)
+        val = val.sample(min(SMOKE_VAL_N, len(val)), random_state=42).reset_index(drop=True)
+        epochs_rodar = SMOKE_EPOCHS
+        print(f"⚡ SMOKE_TEST ativo — treino reduzido a {len(train):,} linhas, val a {len(val):,}, {epochs_rodar} época")
+    else:
+        epochs_rodar = EPOCHS
+
+    print(f"train: {len(train):,} | val: {len(val):,} | test: {len(test):,}")
+
+    print(f"\n🔤 Tokenizando com {MODEL_NAME}...")
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+
+    # Usa a coluna "text" (natural, com pontuação) — não "text_model" (só
+    # tokens, usada no baseline TF-IDF). Decisão de arquitetura já tomada:
+    # transformers têm tokenizador próprio e funcionam melhor sem essa
+    # limpeza extra.
+    train_ds = TextAgeDataset(train["text"], train["underage"], tokenizer, MAX_LENGTH)
+    val_ds = TextAgeDataset(val["text"], val["underage"], tokenizer, MAX_LENGTH)
+    test_ds = TextAgeDataset(test["text"], test["underage"], tokenizer, MAX_LENGTH)
+
+    print("\n🧠 Carregando modelo...")
+    model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=2)
+
+    model_slug = MODEL_NAME.split("/")[-1]
+    run_name = f"{model_slug}{'_smoke' if SMOKE_TEST else ''}"
+
+    args = TrainingArguments(
+        output_dir=f"outputs/checkpoints/{run_name}",
+        per_device_train_batch_size=BATCH_SIZE,
+        per_device_eval_batch_size=BATCH_SIZE,
+        gradient_accumulation_steps=GRAD_ACCUM_STEPS,
+        learning_rate=LEARNING_RATE,
+        num_train_epochs=epochs_rodar,
+        eval_strategy="epoch",
+        save_strategy="epoch",
+        save_total_limit=1,
+        load_best_model_at_end=True,
+        metric_for_best_model="f1_macro",
+        fp16=torch.cuda.is_available(),
+        logging_steps=50,
+        report_to="none",
+    )
+
+    trainer = Trainer(
+        model=model,
+        args=args,
+        train_dataset=train_ds,
+        eval_dataset=val_ds,
+        compute_metrics=compute_metrics,
+    )
+
+    print("\n🚀 Treinando...")
+    trainer.train()
+
+    print("\n📊 Avaliando...")
+    val_metrics = trainer.evaluate(val_ds)
+    test_metrics = trainer.evaluate(test_ds, metric_key_prefix="test")
+
+    report = [
+        f"Fine-tuning: {MODEL_NAME}" + (" (SMOKE TEST — subconjunto pequeno, só validação de pipeline)" if SMOKE_TEST else ""),
+        f"max_length={MAX_LENGTH}, batch_size={BATCH_SIZE} x grad_accum={GRAD_ACCUM_STEPS} (efetivo {BATCH_SIZE * GRAD_ACCUM_STEPS}), lr={LEARNING_RATE}, epochs={epochs_rodar}",
+        f"train: {len(train):,} | val: {len(val):,} | test: {len(test):,}",
+        "",
+        "=== VALIDAÇÃO ===",
+        str(val_metrics),
+        "",
+        "=== TESTE ===",
+        str(test_metrics),
+    ]
+    report_text = "\n".join(report)
+    print(report_text)
+
+    out_path = Path(f"outputs/results/transformer_{run_name}_relatorio.txt")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(report_text, encoding="utf-8")
+    print(f"\n💾 Salvo em '{out_path}'")
+
+    print(f"\n⏱️  Tempo total: {time.perf_counter() - t0:.1f}s")
+
+
+if __name__ == "__main__":
+    main()

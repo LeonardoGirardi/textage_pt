@@ -15,6 +15,9 @@ __pycache__/
 # Repositório clonado pelo script
 data/raw/essay_br_repo/
 
+# Léxicos externos baixados localmente (não versionar — licença/tamanho)
+data/lexicons/
+
 # Outputs gerados
 outputs/
 

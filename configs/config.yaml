@@ -55,9 +55,21 @@ cleaning:
   remove_emojis: true           # seção 6.3 lista emojis como ruído a remover
   remove_numbers: false
   lowercase: false              # manter capitalização como feature (modelos cased)
-  language_filter: true         # seção 6.3: descarta entradas não-português (langdetect)
-  language_filter_min_tokens: 6 # abaixo disso, langdetect não é confiável — mantém sem checar
-                                 # (evita falsos positivos, sobretudo em utterances curtas do CHILDES-PT)
+  language_filter: false        # DESATIVADO — ver justificativa abaixo
+  language_filter_min_tokens: 6 # limiar usado quando o filtro estava ativo (mantido caso seja reativado)
+
+  # Justificativa da desativação (auditoria manual em 09/08/2026):
+  # A seção 6.3 do artigo previa filtragem por idioma via langdetect. Na
+  # prática, uma auditoria de 200 entradas descartadas (50 por fonte,
+  # outputs/results/amostra_descartadas_idioma.csv) não encontrou NENHUM
+  # caso genuíno de texto não-português. O langdetect confunde: (1) texto
+  # em CAIXA ALTA (comum nos reviews da B2W), (2) caracteres/palavras
+  # repetidas (ex. "kkkkkkkkk", frases repetidas várias vezes), e (3) fala
+  # infantil coloquial do CHILDES-PT mesmo acima do limiar de 6 tokens.
+  # Como as 4 fontes já são curadas como português por construção (ver
+  # seção 6.1), decidiu-se não aplicar o filtro — a auditoria não achou
+  # evidência de contaminação por outro idioma que justificasse o risco de
+  # descartar dado válido.
 
 # Divisão do dataset (treino/validação/teste)
 split:

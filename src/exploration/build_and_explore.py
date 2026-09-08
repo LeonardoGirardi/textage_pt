@@ -7,11 +7,18 @@ aplica a limpeza da seção 6.3 e realiza análise exploratória completa.
 Schema da Tabela 1 (seção 6.5): text, underage, age, source, language.
 Fontes da seção 6.1: CHILDES-PT, Essay-BR, Redações 5º ano, B2W-Reviews01.
 
+Também extrai atributos linguísticos/estilométricos (src/features/), pedidos
+pelo orientador para complementar o texto bruto — tanto como possíveis
+atributos extras para o baseline clássico quanto como evidência exploratória
+de diferenças entre menores e maiores de idade.
+
 Saídas:
-  - data/final/textage_pt.csv / .parquet   → dataset público (schema Tabela 1)
-  - data/final/textage_pt_prepared.parquet → mesmo dataset + group_id,
-    usado apenas por src/modeling/split_data.py para o split treino/val/teste
-    sem vazamento de dados (não faz parte do dataset publicado).
+  - data/final/textage_pt.csv / .parquet   → dataset público (schema Tabela 1,
+    SEM os atributos extras — mantém a Tabela 1 do artigo intacta)
+  - data/final/textage_pt_prepared.parquet → mesmo dataset + group_id + todos
+    os atributos extras (src/features/extract_features.py), usado por
+    src/modeling/split_data.py para gerar os splits já com atributos
+    (não faz parte do dataset publicado).
 """
 
 import sys
@@ -20,11 +27,17 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import yaml
 
-# Garante que 'src.cleaning' seja importável mesmo quando o script é
-# executado diretamente (python src/exploration/build_and_explore.py),
+# Garante que 'src.cleaning'/'src.features' sejam importáveis mesmo quando o
+# script é executado diretamente (python src/exploration/build_and_explore.py),
 # caso em que apenas a pasta do próprio script entraria no sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.cleaning.clean_text import clean_dataframe, print_report  # noqa: E402
+from src.features.extract_features import (  # noqa: E402
+    extract_style_features,
+    extract_content_features,
+    extract_pos_features,
+    FEATURE_COLUMNS,
+)
 
 try:
     from wordcloud import WordCloud
@@ -370,6 +383,112 @@ def _plot_wordclouds(df, plots_dir):
         print(f"  Word cloud salvo: {plots_dir}/05_wordcloud_{tag}.png")
 
 
+# ---------------------------------------------------------------------------
+# Análise comparativa dos atributos linguísticos (menor vs. maior de idade)
+# ---------------------------------------------------------------------------
+
+def feature_eda(df: pd.DataFrame, plots_dir: str = "outputs/plots") -> pd.DataFrame:
+    """
+    Compara a distribuição de cada atributo de src/features/ entre menores
+    e maiores de idade — evidência exploratória para a seção de resultados
+    do artigo (na linha de schler:2006 / pennebaker:2003 / rangel:2013).
+
+    Retorna a tabela de médias por classe (também impressa no console) e
+    salva um gráfico com os atributos mais interpretáveis.
+    """
+    # is_numeric_dtype também é True para bool — verifica bool primeiro e
+    # exclui, senão as colunas booleanas entram duplicadas na lista.
+    bool_feats = [c for c in FEATURE_COLUMNS if pd.api.types.is_bool_dtype(df[c])]
+    numeric_feats = [
+        c for c in FEATURE_COLUMNS
+        if pd.api.types.is_numeric_dtype(df[c]) and c not in bool_feats
+    ]
+
+    resumo = df.groupby("underage")[numeric_feats + bool_feats].mean().T
+    # groupby(bool) ordena as colunas como False, True — renomeia para clareza
+    resumo = resumo.rename(columns={False: "Maior (≥18)", True: "Menor (<18)"})
+    resumo["diferença (menor − maior)"] = resumo["Menor (<18)"] - resumo["Maior (≥18)"]
+
+    print("\n📊 ATRIBUTOS LINGUÍSTICOS — MÉDIA POR CLASSE")
+    print(resumo.round(4).to_string())
+
+    # Gráfico: alguns dos atributos mais interpretáveis, lado a lado
+    destaque = [
+        "type_token_ratio", "avg_sentence_length", "uppercase_ratio",
+        "first_person_ratio", "laughter_marker", "avg_syllables_per_word",
+    ]
+    destaque = [f for f in destaque if f in resumo.index]
+    if destaque:
+        fig, axes = plt.subplots(2, 3, figsize=(15, 8))
+        fig.suptitle("Atributos linguísticos por classe (menor vs. maior de idade)",
+                     fontsize=14, fontweight="bold")
+        for ax, feat in zip(axes.flat, destaque):
+            valores = [resumo.loc[feat, "Menor (<18)"], resumo.loc[feat, "Maior (≥18)"]]
+            ax.bar(["Menor (<18)", "Maior (≥18)"], valores,
+                   color=["#FF6B6B", "#4ECDC4"])
+            ax.set_title(feat)
+        plt.tight_layout()
+        Path(plots_dir).mkdir(parents=True, exist_ok=True)
+        out = f"{plots_dir}/06_atributos_linguisticos.png"
+        plt.savefig(out, dpi=150, bbox_inches="tight")
+        plt.close()
+        print(f"\n✅ Gráfico de atributos salvo em '{out}'")
+
+    return resumo
+
+
+def feature_eda_by_source(df: pd.DataFrame, plots_dir: str = "outputs/plots") -> pd.DataFrame:
+    """
+    Compara a distribuição de cada atributo por FONTE (não por classe).
+
+    Evidência de que a classe `underage` está confundida com a fonte (cada
+    fonte pertence inteiramente a uma classe — ver seção de resultados):
+    se Essay-BR e CHILDES-PT, ambas "menor de idade", diferem entre si tanto
+    quanto de B2W-Reviews ("maior de idade"), as diferenças reportadas em
+    feature_eda() refletem gênero textual mais do que idade propriamente.
+    """
+    bool_feats = [c for c in FEATURE_COLUMNS if pd.api.types.is_bool_dtype(df[c])]
+    numeric_feats = [
+        c for c in FEATURE_COLUMNS
+        if pd.api.types.is_numeric_dtype(df[c]) and c not in bool_feats
+    ]
+
+    resumo = df.groupby("source")[numeric_feats + bool_feats].mean().T
+
+    print("\n📊 ATRIBUTOS LINGUÍSTICOS — MÉDIA POR FONTE")
+    print("   (compare Essay-BR e CHILDES-PT: ambas são 'menor de idade', mas fontes distintas)")
+    print(resumo.round(4).to_string())
+
+    destaque = [
+        "type_token_ratio", "avg_sentence_length", "uppercase_ratio",
+        "first_person_ratio", "laughter_marker", "avg_syllables_per_word",
+    ]
+    destaque = [f for f in destaque if f in resumo.index]
+    fontes = list(resumo.columns)
+    cores = ["#FF6B6B", "#FFA94D", "#4ECDC4", "#845EF7"][: len(fontes)]
+
+    if destaque:
+        fig, axes = plt.subplots(2, 3, figsize=(16, 9))
+        fig.suptitle(
+            "Atributos linguísticos por FONTE — Essay-BR e CHILDES-PT são ambas\n"
+            "'menor de idade', mas divergem tanto quanto de B2W ('maior de idade')",
+            fontsize=13, fontweight="bold",
+        )
+        for ax, feat in zip(axes.flat, destaque):
+            valores = [resumo.loc[feat, f] for f in fontes]
+            ax.bar(fontes, valores, color=cores)
+            ax.set_title(feat, fontsize=10)
+            ax.tick_params(axis="x", rotation=25, labelsize=8)
+        plt.tight_layout()
+        Path(plots_dir).mkdir(parents=True, exist_ok=True)
+        out = f"{plots_dir}/07_atributos_por_fonte.png"
+        plt.savefig(out, dpi=150, bbox_inches="tight")
+        plt.close()
+        print(f"\n✅ Gráfico de atributos por fonte salvo em '{out}'")
+
+    return resumo
+
+
 if __name__ == "__main__":
     import time
     _t_start = time.perf_counter()
@@ -383,12 +502,21 @@ if __name__ == "__main__":
     if df.empty:
         exit(0)
 
+    print("\n🎨 Extraindo atributos de estilo (texto bruto, antes da limpeza)...")
+    df = extract_style_features(df)
+
     print("\n🧹 Aplicando limpeza (seção 6.3)...")
     df, clean_report, discarded_lang = clean_dataframe(df, config)
     print_report(clean_report)
     if df.empty:
         print("⚠️  Dataset vazio após limpeza — abortando.")
         exit(0)
+
+    print("\n📐 Extraindo atributos de conteúdo (texto limpo)...")
+    df = extract_content_features(df)
+
+    print("\n🧠 Extraindo atributos de POS/tempo verbal (spaCy — etapa mais lenta)...")
+    df = extract_pos_features(df)
 
     # Salva amostra do que foi descartado pelo filtro de idioma, para
     # auditoria manual (langdetect é pouco confiável em textos muito curtos
@@ -409,16 +537,25 @@ if __name__ == "__main__":
         print(f"\n🔎 Amostra de entradas descartadas por idioma salva em '{sample_path}' "
               f"(para auditoria — confira se são realmente não-português)")
 
-    # Salva versão "preparada" (com group_id) usada pelo split treino/val/teste.
-    # Não é o dataset publicado — apenas um artefato intermediário do pipeline.
+    # Salva versão "preparada" (com group_id + atributos extras) usada pelo
+    # split treino/val/teste. Não é o dataset publicado — é um artefato
+    # intermediário do pipeline, mais rico que a Tabela 1 do artigo.
     prepared_path = Path(config["output"]["dataset_final"]).parent / "textage_pt_prepared.parquet"
     prepared_path.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(prepared_path, index=False)
-    print(f"\n💾 Dataset preparado (com group_id) salvo em '{prepared_path}'")
+    print(f"\n💾 Dataset preparado (com group_id + atributos) salvo em '{prepared_path}'")
 
-    # Dataset público, no schema exato da Tabela 1 do artigo
-    df_public = df.drop(columns=["group_id"])
+    # Dataset público, no schema exato da Tabela 1 do artigo — sem group_id
+    # nem os atributos extras (esses ficam só no "prepared", para não alterar
+    # a Tabela 1 já descrita no artigo).
+    df_public = df.drop(columns=["group_id"] + FEATURE_COLUMNS)
     save_dataset(df_public, config)
     eda(df_public)
+
+    print("\n📊 Comparando atributos entre menores e maiores de idade...")
+    feature_eda(df, plots_dir="outputs/plots")
+
+    print("\n📊 Comparando atributos por fonte (evidência do confundimento classe/fonte)...")
+    feature_eda_by_source(df, plots_dir="outputs/plots")
 
     print(f"\n⏱️  Tempo total de execução: {time.perf_counter() - _t_start:.1f}s")

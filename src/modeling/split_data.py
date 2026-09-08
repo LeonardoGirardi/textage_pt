@@ -22,21 +22,42 @@ a cada partição até que o número de LINHAS acumuladas se aproxime do
 alvo. As proporções realmente obtidas são reportadas — ver report_split().
 
 Pré-requisito: rodar antes src/exploration/build_and_explore.py, que gera
-data/final/textage_pt_prepared.parquet (dataset limpo + group_id).
+data/final/textage_pt_prepared.parquet (dataset limpo + group_id + atributos
+linguísticos de src/features/).
+
+Etapa adicional (13/08/2026, pedido do orientador): antes de dividir,
+src.modeling.tokenize_for_model.prepare_model_text() gera a coluna
+"text_model" (sem pontuação/emoji/marcadores de risada) e filtra linhas
+fora de [3, 100] tokens reais (contados via spaCy) — ver esse módulo para
+os detalhes e o achado sobre perda desproporcional no CHILDES-PT. Isso
+NÃO reprocessa o dataset exploratório já reportado (textage_pt.csv
+continua com 237.444 linhas) — só afeta os splits de modelagem daqui pra
+frente.
 
 Saídas em data/final/:
-  - textage_pt_splits.csv   → dataset completo + colunas group_id e split
-                               (auditoria/reprodutibilidade)
-  - textage_pt_train.csv    → partição de treino, schema Tabela 1
-  - textage_pt_val.csv      → partição de validação, schema Tabela 1
-  - textage_pt_test.csv     → partição de teste, schema Tabela 1
+  - textage_pt_splits.csv   → dataset completo (já filtrado por tokens) +
+                               colunas group_id e split (auditoria/reprodutibilidade)
+  - textage_pt_train.csv    → partição de treino: schema Tabela 1 + atributos
+                               linguísticos (src/features/) + text_model/n_tokens_model —
+                               os transformers usam a coluna "text" (natural, com
+                               pontuação), o baseline clássico usa "text_model"
+                               (só tokens) para o TF-IDF
+  - textage_pt_val.csv      → idem, partição de validação
+  - textage_pt_test.csv     → idem, partição de teste
 """
 
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import yaml
+
+# Garante que 'src.modeling' seja importável mesmo rodando o script direto
+# (python src/modeling/split_data.py), igual ao padrão já usado em
+# src/exploration/build_and_explore.py.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.modeling.tokenize_for_model import prepare_model_text  # noqa: E402
 
 
 def load_config(path: str = "configs/config.yaml") -> dict:
@@ -150,13 +171,17 @@ def save_splits(df: pd.DataFrame, out_dir: str = "data/final") -> None:
     df.to_csv(full_path, index=False)
     print(f"\n💾 {full_path}  ({len(df):,} linhas, com group_id e split — não é o dataset público)")
 
-    # Arquivos por partição, no schema público da Tabela 1
-    public_cols = ["text", "underage", "age", "source", "language"]
+    # Arquivos por partição: schema público (Tabela 1) + todos os atributos
+    # de src/features/ (menos group_id/split, que são só controle interno).
+    # Os atributos extras são ignorados pelos transformers (BERTimbau/
+    # mDeBERTa, que usam só a coluna "text") e ficam disponíveis pro
+    # baseline clássico (Naive Bayes + TF-IDF + atributos).
+    model_cols = [c for c in df.columns if c not in ("group_id", "split")]
     for split_name in ["train", "val", "test"]:
-        subset = df[df["split"] == split_name][public_cols]
+        subset = df[df["split"] == split_name][model_cols]
         fname = out_path / f"textage_pt_{split_name}.csv"
         subset.to_csv(fname, index=False)
-        print(f"💾 {fname}  ({len(subset):,} linhas)")
+        print(f"💾 {fname}  ({len(subset):,} linhas, {len(model_cols)} colunas)")
 
 
 if __name__ == "__main__":
@@ -175,6 +200,9 @@ if __name__ == "__main__":
     print(f"📂 Carregando '{prepared_path}'...")
     df = pd.read_parquet(prepared_path)
     print(f"  {len(df):,} linhas, {df['group_id'].nunique():,} grupos únicos")
+
+    print("\n🔤 Preparando texto pro modelo (tokens — pedido do orientador)...")
+    df = prepare_model_text(df)
 
     df_split = grouped_stratified_split(df, config)
     report_split(df_split)
