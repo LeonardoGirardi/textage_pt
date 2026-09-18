@@ -21,6 +21,7 @@ Saídas:
     (não faz parte do dataset publicado).
 """
 
+import json
 import sys
 from pathlib import Path
 import pandas as pd
@@ -508,6 +509,15 @@ if __name__ == "__main__":
     print("\n🧹 Aplicando limpeza (seção 6.3)...")
     df, clean_report, discarded_lang = clean_dataframe(df, config)
     print_report(clean_report)
+
+    # Persiste o relatório de limpeza — antes só ia pro console e se perdia
+    # a cada rerun (build_tabela_atributos.py, por exemplo, tinha os números
+    # fixos de uma execução específica porque não havia de onde lê-los).
+    report_path = Path("outputs/results/relatorio_limpeza.json")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(clean_report, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"💾 Relatório de limpeza salvo em '{report_path}'")
+
     if df.empty:
         print("⚠️  Dataset vazio após limpeza — abortando.")
         exit(0)

@@ -7,12 +7,17 @@ marcadores de risada ("kkk", "rs", "haha") removidos, e um filtro de
 comprimento por contagem real de tokens (spaCy), não mais por contagem
 ingênua de palavras via espaço em branco.
 
-IMPORTANTE — isso é uma etapa NOVA, separada da limpeza da seção 6.3
-(src/cleaning/clean_text.py). Não substitui nem reprocessa o dataset
-exploratório já reportado (data/final/textage_pt.csv, 237.444 linhas) — os
-atributos linguísticos e as correlações já calculadas continuam válidos
-como estão. Esta etapa roda só na preparação dos splits de modelagem
-(ver src/modeling/split_data.py), depois do dataset já limpo/preparado.
+IMPORTANTE — isso é uma etapa separada da limpeza da seção 6.3
+(src/cleaning/clean_text.py), que roda só na preparação dos splits de
+modelagem (ver src/modeling/split_data.py), depois do dataset já
+limpo/preparado. Desde a unificação do filtro de comprimento (18/09/2026,
+pedido do orientador), clean_text.py já filtra por contagem REAL de
+tokens via spaCy (min=3, max=100) sobre "text" — o filtro aqui embaixo
+sobre "text_model" é reaplicado porque remover pontuação/emoji/risada
+pode encurtar uma entrada um pouco mais (raro cruzar de novo os limites,
+mas acontece). Ambos usam a mesma função count_real_tokens() (ver
+src/cleaning/clean_text.py) — não há mais contagem ingênua por
+str.split() em nenhum ponto do pipeline.
 
 Duas colunas de texto ficam disponíveis nos arquivos finais de modelagem:
   - "text"       — natural, COM pontuação/emoji — para os transformers
@@ -37,10 +42,14 @@ anterior.
 from __future__ import annotations
 
 import re
+import sys
 import time
+from pathlib import Path
 
 import pandas as pd
-import spacy
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.cleaning.clean_text import count_real_tokens  # noqa: E402
 
 _LAUGHTER_RE = re.compile(r"\b(?:kk+|[ha]{4,}|rs+|kaka+)\b", flags=re.IGNORECASE)
 _PUNCT_RE = re.compile(r"[.,!?;:()\"'\-]")
@@ -73,14 +82,7 @@ def prepare_model_text(
     df = df.copy()
 
     df["text_model"] = df[text_col].astype(str).map(normalize_for_tokens)
-
-    # nlp.tokenizer.pipe usa só o tokenizador (sem POS/parser/etc.) — rápido,
-    # já que aqui só precisamos contar tokens.
-    nlp = spacy.load("pt_core_news_sm")
-    df["n_tokens_model"] = [
-        sum(1 for t in doc if not t.is_space)
-        for doc in nlp.tokenizer.pipe(df["text_model"], batch_size=256)
-    ]
+    df["n_tokens_model"] = count_real_tokens(df["text_model"])
 
     total_by_source = df.groupby("source").size()
     mask = (df["n_tokens_model"] >= min_tokens) & (df["n_tokens_model"] <= max_tokens)

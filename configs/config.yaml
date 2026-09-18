@@ -49,8 +49,15 @@ sources:
 
 # Limpeza de texto (seção 6.3 do artigo)
 cleaning:
-  min_sentence_length: 3        # mínimo de tokens por entrada (seção 6.3)
-  max_sentence_length: 80       # palavras máximas por sentença
+  # min/max de tokens REAIS por entrada (contagem via spaCy, exclui
+  # pontuação — ver count_real_tokens() em src/cleaning/clean_text.py).
+  # Critério único, aplicado do início ao fim do pipeline (clean_text.py e
+  # src/modeling/tokenize_for_model.py) — unificado a pedido do orientador
+  # em 18/09/2026. O valor de max=100 foi calibrado empiricamente em
+  # scripts/testar_limiar_tokens.py (testado contra 120: diferença
+  # desprezível, ~720 entradas).
+  min_sentence_length: 3
+  max_sentence_length: 100
   remove_urls: true
   remove_emojis: true           # seção 6.3 lista emojis como ruído a remover
   remove_numbers: false

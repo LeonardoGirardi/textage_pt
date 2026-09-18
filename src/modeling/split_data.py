@@ -27,12 +27,15 @@ linguísticos de src/features/).
 
 Etapa adicional (13/08/2026, pedido do orientador): antes de dividir,
 src.modeling.tokenize_for_model.prepare_model_text() gera a coluna
-"text_model" (sem pontuação/emoji/marcadores de risada) e filtra linhas
-fora de [3, 100] tokens reais (contados via spaCy) — ver esse módulo para
-os detalhes e o achado sobre perda desproporcional no CHILDES-PT. Isso
-NÃO reprocessa o dataset exploratório já reportado (textage_pt.csv
-continua com 237.444 linhas) — só afeta os splits de modelagem daqui pra
-frente.
+"text_model" (sem pontuação/emoji/marcadores de risada) e reaplica o
+filtro de [3, 100] tokens reais (contados via spaCy) sobre esse texto
+normalizado — ver esse módulo para os detalhes e o achado sobre perda
+desproporcional no CHILDES-PT. Desde 18/09/2026 esse mesmo filtro (min=3,
+max=100, contagem real via spaCy) já é aplicado também na limpeza
+principal (src/cleaning/clean_text.py, seção 6.3) — textage_pt.csv já sai
+filtrado por esse critério; a reaplicação aqui só remove os poucos casos
+em que a normalização extra (tirar pontuação/risada) encurta a entrada o
+suficiente pra cruzar o limite de novo.
 
 Saídas em data/final/:
   - textage_pt_splits.csv   → dataset completo (já filtrado por tokens) +

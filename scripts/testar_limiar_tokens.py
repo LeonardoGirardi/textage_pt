@@ -10,6 +10,13 @@ Não decide nada sozinho — só reporta quantas entradas cada combinação
 manteria, por fonte, pra decidir o limiar com dado na mão (mesmo padrão
 usado antes pro limiar do filtro de idioma).
 
+Script histórico: a decisão tomada aqui (min=3, max=100) já está em vigor
+desde 18/09/2026 como critério único do pipeline, aplicado via
+count_real_tokens() em src/cleaning/clean_text.py (etapa de limpeza) e
+reaplicado em src/modeling/tokenize_for_model.py (etapa de modelagem,
+sobre o texto já sem pontuação/emoji/risada). Mantido aqui como registro
+de como o limiar foi calibrado.
+
 Uso:
     python scripts/testar_limiar_tokens.py
 

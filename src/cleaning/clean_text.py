@@ -6,8 +6,14 @@ Limpeza centralizada do dataset consolidado, conforme a seção 6.3 do artigo
 
   1. Remoção de ruído textual: marcações residuais do formato CHAT, emojis,
      URLs, pontuação repetida e caracteres não-alfabéticos irrelevantes.
-  2. Filtragem por comprimento: reaplicada após a limpeza, pois remover
-     ruído pode encurtar uma entrada abaixo do mínimo de 3 tokens.
+  2. Filtragem por comprimento: contagem REAL de tokens via tokenizador do
+     spaCy (exclui espaço e pontuação), reaplicada após a limpeza de ruído
+     pois remover ruído pode encurtar uma entrada. Critério único usado do
+     início ao fim do pipeline (aqui e em src/modeling/tokenize_for_model.py)
+     — antes a limpeza usava contagem ingênua por str.split() e só a etapa
+     de modelagem usava contagem real, o que descasava o dataset público
+     do que de fato entrava no modelo. Unificado a pedido do orientador
+     (18/09/2026): ver count_real_tokens() abaixo.
   3. Filtragem por idioma: descarta entradas detectadas como não-português.
   4. Validação de idade: idade ausente é aceitável (ver seção 6.4/6.5);
      idade negativa ou > 110 anos é descartada.
@@ -31,6 +37,7 @@ import re
 import time
 
 import pandas as pd
+import spacy
 
 try:
     from langdetect import detect, DetectorFactory, LangDetectException
@@ -38,6 +45,31 @@ try:
     HAS_LANGDETECT = True
 except ImportError:
     HAS_LANGDETECT = False
+
+_nlp_tokenizer = None  # cache do modelo spaCy — carregado uma única vez sob demanda
+
+
+def count_real_tokens(texts: pd.Series) -> pd.Series:
+    """
+    Conta tokens "de verdade" via tokenizador do spaCy (exclui espaço e
+    pontuação) — critério único de comprimento usado do início ao fim do
+    pipeline: aqui (clean_text.py, sobre "text") e em
+    src/modeling/tokenize_for_model.py (sobre "text_model", já sem
+    pontuação/emoji/risada — nesse caso excluir pontuação não muda nada,
+    já que ela já foi removida antes).
+
+    Usa nlp.tokenizer.pipe (só o tokenizador, sem POS/parser/etc.) —
+    rápido, já que aqui só precisamos contar.
+    """
+    global _nlp_tokenizer
+    if _nlp_tokenizer is None:
+        _nlp_tokenizer = spacy.load("pt_core_news_sm")
+
+    counts = [
+        sum(1 for t in doc if not t.is_space and not t.is_punct)
+        for doc in _nlp_tokenizer.tokenizer.pipe(texts.astype(str), batch_size=256)
+    ]
+    return pd.Series(counts, index=texts.index)
 
 
 # ---------------------------------------------------------------------------
@@ -127,6 +159,7 @@ def clean_dataframe(df: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict,
     """
     cleaning_cfg = config.get("cleaning", {})
     min_len = cleaning_cfg.get("min_sentence_length", 3)
+    max_len = cleaning_cfg.get("max_sentence_length", 100)
     lang_filter_on = cleaning_cfg.get("language_filter", True)
 
     report: dict = {"inicial": len(df)}
@@ -141,10 +174,14 @@ def clean_dataframe(df: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, dict,
     report["apos_limpeza_ruido"] = len(df)
     tempos["limpeza_ruido"] = time.perf_counter() - t0
 
-    # 2. Filtro de comprimento (reaplicado: a limpeza pode encurtar o texto)
+    # 2. Filtro de comprimento — contagem REAL de tokens via spaCy (exclui
+    # pontuação), min e max, reaplicado após a limpeza de ruído (que pode
+    # encurtar uma entrada). Antes só o mínimo era checado aqui via
+    # str.split() ingênuo, e o máximo só era aplicado bem depois, na etapa
+    # de modelagem (tokenize_for_model.py) — ver count_real_tokens() acima.
     t0 = time.perf_counter()
-    n_tokens = df["text"].str.split().str.len()
-    df = df[n_tokens >= min_len]
+    n_tokens = count_real_tokens(df["text"])
+    df = df[(n_tokens >= min_len) & (n_tokens <= max_len)]
     report["apos_filtro_comprimento"] = len(df)
     tempos["filtro_comprimento"] = time.perf_counter() - t0
 
