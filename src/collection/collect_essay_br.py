@@ -24,6 +24,18 @@ CLONE_DIR = Path("data/raw/essay_br_repo")
 MIN_WORDS = 3
 MAX_WORDS = 80
 
+# Corte de balanceamento (22/09/2026, pedido do orientador): Essay-BR
+# sozinho era 61,4% da classe Menor (69.034 de 112.351) mesmo depois da
+# entrada do C-ORAL-BRASIL/Discurso&Gramática do lado Adulto — o mesmo
+# problema de fonte dominante dentro da classe, só que no Menor. Reduzido
+# por amostragem aleatória (seed fixa, reprodutível) para ficar perto do
+# alvo combinado de ~60k para a classe Menor (Essay-BR 30k + CHILDES-PT
+# 20k + as fontes pequenas de idade real: Redações, DG, B2W e C-ORAL
+# minoritários ≈ 9,8k). Ver corte equivalente em collect_childes_pt.py e
+# collect_b2w.py (MAX_OF_AGE_ROWS, do lado Adulto).
+MAX_ROWS = 30_000
+RANDOM_SEED = 42
+
 
 def segment_into_sentences(text: str) -> list[str]:
     """Segmenta texto em sentenças por pontuação terminal."""
@@ -115,6 +127,14 @@ def collect_essay_br(output_path: str = "data/processed/essay_br.csv") -> pd.Dat
 
     # Remoção de duplicatas conforme seção 6.3
     df_final = df_final.drop_duplicates(subset=["text"]).reset_index(drop=True)
+
+    # Corte de balanceamento (ver nota no topo do módulo): reduz por
+    # amostragem aleatória até MAX_ROWS.
+    n_antes = len(df_final)
+    if n_antes > MAX_ROWS:
+        df_final = df_final.sample(n=MAX_ROWS, random_state=RANDOM_SEED).reset_index(drop=True)
+        print(f"\n✂️  Corte de balanceamento: {n_antes:,} → {MAX_ROWS:,} "
+              f"(amostragem aleatória, seed={RANDOM_SEED})")
 
     n_words = df_final["text"].str.split().str.len()
 

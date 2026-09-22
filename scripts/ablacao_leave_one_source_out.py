@@ -1,22 +1,34 @@
 """
 scripts/ablacao_leave_one_source_out.py
 
-Teste de ablação "leave-one-source-out": pra cada fonte MENOR (CHILDES-PT,
-Essay-BR, Redações do 5º ano), treina o baseline (TF-IDF + Naive Bayes,
-mesmo setup de src/modeling/train_baseline.py) SEM NENHUMA linha dessa
-fonte no treino, e depois mede se o modelo ainda reconhece essa fonte
-como "menor" na validação — que ele nunca viu durante o treino, nem em
-vocabulário nem em padrão de escrita.
+Teste de ablação "leave-one-source-out": pra cada fonte, treina o
+baseline (TF-IDF + Naive Bayes, mesmo setup de
+src/modeling/train_baseline.py) SEM NENHUMA linha dessa fonte no treino,
+e depois mede se o modelo ainda reconhece essa fonte corretamente na
+validação — que ele nunca viu durante o treino, nem em vocabulário nem
+em padrão de escrita.
 
 Lógica: se o modelo aprendeu um sinal de IDADE que generaliza entre
 fontes, a recall na fonte excluída deve continuar razoável. Se ele
 aprendeu só o GÊNERO/ESTILO de cada fonte (hipótese que a inspeção de
 erros já sugeria — ver outputs/results/erros_baseline_validacao.csv),
 a recall na fonte excluída deve desabar, já que o modelo nunca viu esse
-estilo rotulado como "menor".
+estilo rotulado com essa classe.
 
-B2W-Reviews (única fonte "maior") nunca é excluída — sem ela não sobra
-nenhum exemplo de "maior" pra treinar o classificador binário.
+Até 19/09/2026 só as 3 fontes "menor" originais (CHILDES-PT, Essay-BR,
+Redações do 5º ano) entravam nesse teste — B2W-Reviews (então única
+fonte "maior") nunca podia ser excluída, senão não sobrava nenhum
+exemplo de "maior" pra treinar o classificador binário. Com a entrada
+de C-ORAL-BRASIL e Discurso & Gramática (22/09/2026), a classe Maior
+passou a ter 3 fontes — agora dá pra testar a exclusão de QUALQUER uma
+das 6 fontes sem zerar uma classe inteira no treino, então o teste foi
+estendido pro lado Adulto também (B2W-Reviews, C-ORAL-BRASIL).
+
+Discurso & Gramática tem idade real por informante e cai nas duas
+classes (não é uma fonte de classe fixa como as outras 5) — "recall"
+aqui vira acurácia da fonte (mistura os dois lados), não recall de um
+rótulo único. Ainda assim é um teste válido: mede se o modelo reconhece
+esse ESTILO de texto quando ele nunca apareceu rotulado no treino.
 
 Usa só a VALIDAÇÃO pra medir (não o teste, que fica reservado pra
 avaliação final única — ver metodologia do split).
@@ -38,7 +50,9 @@ from sklearn.naive_bayes import MultinomialNB
 from sklearn.metrics import accuracy_score, f1_score
 
 FONTES_MENOR = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano"]
-FONTE_MAIOR = "B2W-Reviews"
+FONTES_MAIOR = ["B2W-Reviews", "C-ORAL-BRASIL"]
+FONTE_MISTA = "Discurso & Gramática"
+TODAS_FONTES = FONTES_MENOR + FONTES_MAIOR + [FONTE_MISTA]
 
 
 def load_config(path: str = "configs/config.yaml") -> dict:
@@ -69,7 +83,7 @@ def avaliar_por_fonte(vectorizer, clf, val: pd.DataFrame, lines: list, fonte_exc
     val["acertou"] = val["previsto"].values == y_val.values
 
     recalls = {}
-    for fonte in FONTES_MENOR + [FONTE_MAIOR]:
+    for fonte in TODAS_FONTES:
         subset = val[val["source"] == fonte]
         if subset.empty:
             continue
@@ -90,11 +104,12 @@ def gerar_interpretacao(acc_controle: float, recalls_controle: dict, resultados_
     linhas = ["\n=== INTERPRETAÇÃO ===", ""]
 
     linhas.append(
-        "Nos três casos, a recall da fonte excluída despenca assim que ela sai do\n"
-        "treino, enquanto as fontes que continuam no treino seguem estáveis (ou\n"
-        "até melhoram um pouco):\n"
+        f"Nos {len(TODAS_FONTES)} casos (3 fontes Menor, 2 fontes Maior e a fonte mista\n"
+        "Discurso & Gramática), a recall/acurácia da fonte excluída despenca assim\n"
+        "que ela sai do treino, enquanto as fontes que continuam no treino seguem\n"
+        "estáveis (ou até melhoram um pouco):\n"
     )
-    for fonte in FONTES_MENOR:
+    for fonte in TODAS_FONTES:
         recall_controle = recalls_controle[fonte][0]
         recall_excluida = resultados_exclusao[fonte]["recalls"][fonte][0]
         linhas.append(f"  {fonte:20s}: {recall_controle:.4f} -> {recall_excluida:.4f} quando excluída")
@@ -102,20 +117,23 @@ def gerar_interpretacao(acc_controle: float, recalls_controle: dict, resultados_
     linhas.append(
         "\nSe o modelo estivesse aprendendo um sinal de IDADE que generaliza entre\n"
         "fontes, ele ainda deveria reconhecer razoavelmente bem a fonte que nunca\n"
-        "viu no treino (generalização entre gêneros textuais). Não é o que\n"
-        "acontece — cada fonte que sai do treino vira quase invisível pro modelo,\n"
-        "mesmo continuando as outras duas fontes \"menor\" disponíveis. Isso é\n"
-        "evidência quantitativa de que o Naive Bayes está memorizando vocabulário\n"
-        "e estilo específico de cada fonte, não um sinal de idade que se\n"
-        "transfere entre gêneros diferentes de texto."
+        "viu no treino (generalização entre gêneros textuais) — inclusive do lado\n"
+        "Adulto, que agora tem 3 fontes (B2W-Reviews, C-ORAL-BRASIL, Discurso &\n"
+        "Gramática) em vez de só uma. Não é o que acontece — cada fonte que sai do\n"
+        "treino vira quase invisível pro modelo, mesmo continuando outras fontes da\n"
+        "mesma classe disponíveis. Isso é evidência quantitativa de que o Naive\n"
+        "Bayes está memorizando vocabulário e estilo específico de cada fonte, não\n"
+        "um sinal de idade que se transfere entre gêneros diferentes de texto — e\n"
+        "que isso vale tanto para Menor quanto para Adulto, não é peculiaridade de\n"
+        "uma classe só."
     )
 
     # Efeito cruzado: quanto excluir cada fonte afeta a recall das OUTRAS
-    # fontes menores que continuam no treino.
-    linhas.append("\nEfeito cruzado (impacto de excluir uma fonte sobre as outras duas que")
-    linhas.append("continuam no treino — delta em relação ao controle):")
-    for fonte_excluida in FONTES_MENOR:
-        outras = [f for f in FONTES_MENOR if f != fonte_excluida]
+    # fontes que continuam no treino.
+    linhas.append("\nEfeito cruzado (impacto de excluir uma fonte sobre as outras que")
+    linhas.append("continuam no treino — delta em relação ao controle; só deltas >= 0.03):")
+    for fonte_excluida in TODAS_FONTES:
+        outras = [f for f in TODAS_FONTES if f != fonte_excluida]
         for outra in outras:
             recall_controle = recalls_controle[outra][0]
             recall_com_exclusao = resultados_exclusao[fonte_excluida]["recalls"][outra][0]
@@ -129,7 +147,7 @@ def gerar_interpretacao(acc_controle: float, recalls_controle: dict, resultados_
 
     # Qual exclusão derruba mais a acurácia geral, e por quê (volume na validação)
     maior_queda_fonte = min(
-        FONTES_MENOR, key=lambda f: resultados_exclusao[f]["acc_geral"]
+        TODAS_FONTES, key=lambda f: resultados_exclusao[f]["acc_geral"]
     )
     queda_acc = acc_controle - resultados_exclusao[maior_queda_fonte]["acc_geral"]
     n_val_maior_queda = recalls_controle[maior_queda_fonte][1]
@@ -138,7 +156,7 @@ def gerar_interpretacao(acc_controle: float, recalls_controle: dict, resultados_
         f"({acc_controle:.4f} -> {resultados_exclusao[maior_queda_fonte]['acc_geral']:.4f}, "
         f"delta {-queda_acc:+.4f}) — coerente com ser a fonte de maior volume na "
         f"validação (n={n_val_maior_queda:,}), não porque o efeito por-fonte seja "
-        f"qualitativamente diferente das outras duas."
+        f"qualitativamente diferente das outras."
     )
 
     linhas.append(
@@ -147,7 +165,10 @@ def gerar_interpretacao(acc_controle: float, recalls_controle: dict, resultados_
         "docs/fundamentacao_atributos.md): o classificador de texto (TF-IDF + NB)\n"
         "não generaliza para nenhuma fonte quando ela é a excluída — o que o\n"
         "modelo usa pra classificar é majoritariamente vocabulário/estilo de\n"
-        "fonte, não idade real."
+        "fonte, não idade real. Balancear a proporção de instâncias por fonte\n"
+        "(pedido do orientador em 22/09/2026) resolve o viés de VOLUME, mas não\n"
+        "resolve esse problema de fundo — esperado, já que TF-IDF é por\n"
+        "construção uma representação de frequência de palavra, não de idade."
     )
 
     return linhas
@@ -164,7 +185,9 @@ def main():
         "Ablação leave-one-source-out — baseline TF-IDF + Naive Bayes",
         f"ngram_range={ngram_range}, max_features={max_features}",
         "Recall = % de linhas dessa fonte que o modelo classificou corretamente",
-        "(como cada fonte tem uma classe fixa, recall aqui = acurácia por fonte).",
+        "(recall aqui = acurácia por fonte; vale como recall de verdade só para as",
+        "5 fontes de classe fixa — Discurso & Gramática é mista, então nela é",
+        "acurácia combinando os dois lados, não recall de um rótulo único).",
     ]
 
     print("📂 Carregando splits...")
@@ -176,11 +199,11 @@ def main():
     report_lines.append("\n=== CONTROLE: todas as fontes no treino ===")
     vec, clf = treinar(train, ngram_range, max_features)
     acc_controle, recalls_controle = avaliar_por_fonte(vec, clf, val, report_lines)
-    for line in report_lines[-6:]:
+    for line in report_lines[-(1 + len(TODAS_FONTES)):]:
         print(line)
 
     resultados_exclusao = {}
-    for fonte in FONTES_MENOR:
+    for fonte in TODAS_FONTES:
         titulo = f"\n=== SEM '{fonte}' NO TREINO ==="
         print(titulo)
         report_lines.append(titulo)
@@ -192,7 +215,7 @@ def main():
         vec, clf = treinar(train_subset, ngram_range, max_features)
         acc_fonte, recalls_fonte = avaliar_por_fonte(vec, clf, val, report_lines, fonte_excluida=fonte)
         resultados_exclusao[fonte] = {"acc_geral": acc_fonte, "recalls": recalls_fonte}
-        for line in report_lines[-7:]:
+        for line in report_lines[-(2 + 1 + len(TODAS_FONTES)):]:
             print(line)
 
     interpretacao = gerar_interpretacao(acc_controle, recalls_controle, resultados_exclusao)

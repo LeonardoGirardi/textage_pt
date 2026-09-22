@@ -64,6 +64,8 @@ SOURCE_LABELS = {
     "essay_br":    "Essay-BR",
     "essays_5ano": "Redações do 5º ano",
     "b2w_reviews": "B2W-Reviews",
+    "coral_brasil": "C-ORAL-BRASIL",
+    "discurso_gramatica": "Discurso & Gramática",
 }
 
 def build_dataset(config: dict) -> pd.DataFrame:
@@ -123,6 +125,14 @@ def build_dataset(config: dict) -> pd.DataFrame:
 
     print(f"\n  Duplicatas pós-merge  : {removed:,}")
     print(f"  Dataset final         : {len(df_final):,} entradas")
+
+    # Embaralha as linhas (a concatenação acima deixa o dataset em blocos
+    # contíguos por fonte, o que atrapalha qualquer inspeção manual/amostragem
+    # em sequência). Seed fixa (mesma de configs/config.yaml → split.random_seed)
+    # só por reprodutibilidade — não afeta o split treino/val/teste, que é
+    # feito por group_id em src/modeling/split_data.py, não por ordem de linha.
+    seed = config.get("split", {}).get("random_seed", 42)
+    df_final = df_final.sample(frac=1, random_state=seed).reset_index(drop=True)
 
     return df_final
 

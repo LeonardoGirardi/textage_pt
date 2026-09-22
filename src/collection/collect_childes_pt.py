@@ -31,6 +31,20 @@ except ImportError:
 # CHILDES-PT cobre crianças até ~12 anos (seção 6.1)
 MAX_AGE_YEARS = 12
 
+# Corte de balanceamento (22/09/2026, pedido do orientador): reduzido por
+# amostragem aleatória (seed fixa) para compor, junto com Essay-BR (30k)
+# e as fontes pequenas de idade real (Redações, DG, B2W e C-ORAL
+# minoritários ≈ 9,8k), o alvo combinado de ~60k para a classe Menor —
+# ver nota equivalente em collect_essay_br.py e collect_b2w.py
+# (MAX_OF_AGE_ROWS, do lado Adulto). Corte aqui é ANTES do filtro de
+# comprimento por tokens reais (via spaCy) do pipeline principal
+# (build_and_explore.py / clean_text.py), que é mais rígido que o filtro
+# ingênuo (str.split()) usado nesta função — fala infantil tem muita
+# utterance monossilábica que passa aqui mas cai lá. 27k compensa essa
+# perda (~23% observada empiricamente) para chegar perto de 20k reais.
+MAX_ROWS = 27_000
+RANDOM_SEED = 42
+
 # Regex para o cabeçalho @ID do CHAT: ex. "@ID: pt|corpus|CHI|2;06.11|female|..."
 # Captura "years;months" antes do opcional ".days"
 _AGE_PATTERN = re.compile(r"\|CHI\|(\d+);(\d*)(?:\.\d+)?")
@@ -193,6 +207,14 @@ def collect_childes(raw_dir: str = "data/raw/childes_pt",
 
     # Remoção de duplicatas conforme seção 6.3
     df = df.drop_duplicates(subset=["text"]).reset_index(drop=True)
+
+    # Corte de balanceamento (ver nota no topo do módulo): reduz por
+    # amostragem aleatória até MAX_ROWS.
+    n_antes = len(df)
+    if n_antes > MAX_ROWS:
+        df = df.sample(n=MAX_ROWS, random_state=RANDOM_SEED).reset_index(drop=True)
+        print(f"\n✂️  Corte de balanceamento: {n_antes:,} → {MAX_ROWS:,} "
+              f"(amostragem aleatória, seed={RANDOM_SEED})")
 
     print(f"\n{'='*50}")
     print(f"Total de entradas      : {len(df):,}")

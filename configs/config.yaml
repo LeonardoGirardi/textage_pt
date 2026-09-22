@@ -42,10 +42,36 @@ sources:
 
   b2w_reviews:
     type: "written"
-    age_range: [18, 100]
-    underage: false
-    processed_path: "data/processed/b2w_adults.csv"
+    # Única fonte com idade individual real (não fixa) — desde 18/09/2026
+    # inclui avaliadores menores de idade reais (ver
+    # src/collection/collect_b2w.py). age_range/underage aqui descrevem a
+    # faixa PREDOMINANTE, não um valor fixo por linha.
+    age_range: [5, 110]
+    underage: null  # calculado por linha (age < 18), não fixo — ver collect_b2w.py
+    processed_path: "data/processed/b2w_reviews.csv"
     url: "https://github.com/americanas-tech/b2w-reviews01"
+
+  coral_brasil:
+    type: "spoken"
+    # Idade só vem em FAIXA por falante (não exata) — ver
+    # src/collection/collect_coral.py. underage calculado por falante
+    # (faixa M), não fixo por fonte. age_range aproxima as faixas A-D.
+    age_range: [18, 90]
+    underage: null  # calculado por falante (faixa etária M), não fixo — ver collect_coral.py
+    raw_path: "data/raw/c_oral_brasil/"
+    processed_path: "data/processed/coral_brasil.csv"
+    url: "https://www.c-oral-brasil.org/"
+
+  discurso_gramatica:
+    type: "mixed"  # fala E escrita do mesmo informante (única fonte assim)
+    # Idade individual exata por informante (campo "Idade:" do corpus) —
+    # ver src/collection/collect_dg.py. underage calculado por linha, não
+    # fixo por fonte.
+    age_range: [6, 42]
+    underage: null  # calculado por informante (idade real), não fixo — ver collect_dg.py
+    raw_path: "data/raw/discurso_gramatica/"
+    processed_path: "data/processed/discurso_gramatica.csv"
+    url: "https://deg.uff.br/corpus-dg/"
 
 # Limpeza de texto (seção 6.3 do artigo)
 cleaning:
