@@ -4,7 +4,7 @@ scripts/ablacao_leave_one_source_out_vocab_compartilhado.py
 Combina os dois testes anteriores pra fechar a lacuna que o teste de
 controle (scripts/testar_tfidf_vocab_compartilhado.py) deixou em aberto:
 mesmo restringindo o vocabulário a termos em >= 2 fontes, a acurácia geral
-caiu pouco (0.9705 -> 0.9616, ver outputs/results/controle_vocab_compartilhado.txt)
+caiu pouco (0.9705 -> 0.9616, ver outputs/results/tfidf_naive_bayes/controle_vocab_compartilhado.txt)
 — Cenário 3 (mais suspeito), sugerindo que o confundimento fonte/idade não
 está concentrado em termos exclusivos de domínio, mas em diferenças
 estruturais mais difusas entre os gêneros textuais.
@@ -32,7 +32,7 @@ Uso:
     python scripts/ablacao_leave_one_source_out_vocab_compartilhado.py
 
 Lê: data/final/textage_pt_{train,val}.csv
-Gera: outputs/results/ablacao_leave_one_source_out_vocab_compartilhado.txt
+Gera: outputs/results/tfidf_naive_bayes/ablacao_leave_one_source_out_vocab_compartilhado.txt
 """
 
 import sys
@@ -49,8 +49,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from testar_tfidf_vocab_compartilhado import construir_vocabulario_compartilhado  # noqa: E402
 
 FONTES_MENOR = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano"]
-FONTE_MAIOR = "B2W-Reviews"
-TODAS_FONTES = FONTES_MENOR + [FONTE_MAIOR]
+FONTES_MAIOR = ["B2W-Reviews", "C-ORAL-BRASIL"]
+FONTE_MISTA = "Discurso & Gramática"
+TODAS_FONTES = FONTES_MENOR + FONTES_MAIOR + [FONTE_MISTA]
 MIN_FONTES = 2
 
 
@@ -115,12 +116,12 @@ def main():
     clf = MultinomialNB()
     clf.fit(X_train, train["underage"].astype(int))
     avaliar_por_fonte(vec, clf, val, report_lines)
-    for line in report_lines[-6:]:
+    for line in report_lines[-(1 + len(TODAS_FONTES)):]:
         print(line)
 
     recalls_excluida_restrito = {}
     recalls_excluida_livre = {}
-    for fonte in FONTES_MENOR:
+    for fonte in TODAS_FONTES:
         train_subset = train[train["source"] != fonte]
         fontes_restantes = [f for f in TODAS_FONTES if f != fonte]
 
@@ -135,7 +136,7 @@ def main():
         clf_livre.fit(X_train_livre, train_subset["underage"].astype(int))
         recalls_livre = avaliar_por_fonte(vec_livre, clf_livre, val, report_lines, fonte_excluida=fonte)
         recalls_excluida_livre[fonte] = recalls_livre[fonte]
-        for line in report_lines[-6:]:
+        for line in report_lines[-(1 + len(TODAS_FONTES)):]:
             print(line)
 
         titulo = f"\n=== SEM '{fonte}' NO TREINO (vocabulário restrito às fontes restantes) ==="
@@ -154,12 +155,12 @@ def main():
 
         recalls = avaliar_por_fonte(vec, clf, val, report_lines, fonte_excluida=fonte)
         recalls_excluida_restrito[fonte] = recalls[fonte]
-        for line in report_lines[-8:]:
+        for line in report_lines[-(1 + len(TODAS_FONTES)):]:
             print(line)
 
     print("\n=== COMPARAÇÃO: recall da fonte excluída, vocabulário livre vs. restrito ===")
     comparacao = ["\n=== COMPARAÇÃO: recall da fonte excluída, vocabulário livre vs. restrito ==="]
-    for fonte in FONTES_MENOR:
+    for fonte in TODAS_FONTES:
         original = recalls_excluida_livre[fonte]
         restrito = recalls_excluida_restrito[fonte]
         comparacao.append(
@@ -170,7 +171,7 @@ def main():
     report_lines.extend(comparacao)
 
     print("\n=== INTERPRETAÇÃO ===")
-    media_delta = sum(recalls_excluida_restrito[f] - recalls_excluida_livre[f] for f in FONTES_MENOR) / len(FONTES_MENOR)
+    media_delta = sum(recalls_excluida_restrito[f] - recalls_excluida_livre[f] for f in TODAS_FONTES) / len(TODAS_FONTES)
     if media_delta > 0.10:
         veredito = (
             "A recall da fonte excluída recuperou de forma consistente com o vocabulário "
@@ -193,7 +194,7 @@ def main():
     print(veredito)
     report_lines.extend(interpretacao)
 
-    out_path = Path("outputs/results/ablacao_leave_one_source_out_vocab_compartilhado.txt")
+    out_path = Path("outputs/results/tfidf_naive_bayes/ablacao_leave_one_source_out_vocab_compartilhado.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(report_lines), encoding="utf-8")
     print(f"\n💾 Relatório salvo em '{out_path}'")

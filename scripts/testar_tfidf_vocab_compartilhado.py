@@ -2,7 +2,7 @@
 scripts/testar_tfidf_vocab_compartilhado.py
 
 Teste de controle sugerido pelo orientador em resposta ao achado do
-leave-one-source-out (ver outputs/results/ablacao_leave_one_source_out.txt):
+leave-one-source-out (ver outputs/results/tfidf_naive_bayes/ablacao_leave_one_source_out.txt):
 como B2W-Reviews é 100% "maior" e as outras três fontes são 100% "menor",
 qualquer atributo que capture DOMÍNIO/GÊNERO TEXTUAL (vocabulário de review
 de produto, marcações do CHAT, estrutura de redação escolar) já resolve a
@@ -27,7 +27,7 @@ Três leituras possíveis do resultado (ver discussão do orientador):
      específico de domínio.
   3. Acurácia permanece próxima da original -> cenário mais suspeito, já
      que remover vocabulário compartilhado não elimina diferenças
-     estruturais entre os gêneros textuais das quatro fontes (ex.:
+     estruturais entre os gêneros textuais das fontes (ex.:
      comprimento médio de frase, pontuação residual, etc. não capturados
      aqui, já que o TF-IDF é só sobre "text_model").
 
@@ -38,7 +38,7 @@ Uso:
     python scripts/testar_tfidf_vocab_compartilhado.py
 
 Lê: data/final/textage_pt_{train,val}.csv
-Gera: outputs/results/controle_vocab_compartilhado.txt
+Gera: outputs/results/tfidf_naive_bayes/controle_vocab_compartilhado.txt
 """
 
 import time
@@ -51,7 +51,10 @@ from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.metrics import accuracy_score, f1_score
 
-FONTES = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano", "B2W-Reviews"]
+FONTES = [
+    "CHILDES-PT", "Essay-BR", "Redações do 5º ano",
+    "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática",
+]
 MIN_FONTES = 2  # termo precisa aparecer em pelo menos essas N fontes distintas
 
 
@@ -189,7 +192,7 @@ def main():
     clf_original = MultinomialNB()
     clf_original.fit(X_train_original, train["underage"].astype(int))
     acc_original = avaliar_por_fonte(vec_original, clf_original, val, report_lines)
-    for line in report_lines[-6:]:
+    for line in report_lines[-(1 + len(FONTES)):]:
         print(line)
 
     print(f"\n=== CONTROLE: vocabulário restrito a termos em >= {MIN_FONTES} fontes ===")
@@ -203,7 +206,7 @@ def main():
     clf_controle = MultinomialNB()
     clf_controle.fit(X_train_controle, train["underage"].astype(int))
     acc_controle = avaliar_por_fonte(vec_controle, clf_controle, val, report_lines)
-    for line in report_lines[-6:]:
+    for line in report_lines[-(1 + len(FONTES)):]:
         print(line)
 
     print("\n=== INTERPRETAÇÃO ===")
@@ -233,7 +236,7 @@ def main():
             "Cenário 3 (mais suspeito): acurácia permaneceu próxima da original. "
             "Remover vocabulário exclusivo de fonte não eliminou o sinal — "
             "provavelmente porque as diferenças estruturais entre os gêneros "
-            "textuais das quatro fontes (combinações de termos compartilhados, "
+            "textuais das fontes (combinações de termos compartilhados, "
             "não os termos isolados) ainda bastam para separar as fontes. Vale "
             "cruzar com o leave-one-source-out usando esse mesmo vocabulário "
             "restrito antes de concluir que há sinal de idade genuíno."
@@ -242,7 +245,7 @@ def main():
     print("\n".join(interpretacao))
     report_lines.extend(interpretacao)
 
-    out_path = Path("outputs/results/controle_vocab_compartilhado.txt")
+    out_path = Path("outputs/results/tfidf_naive_bayes/controle_vocab_compartilhado.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(report_lines), encoding="utf-8")
     print(f"\n💾 Relatório salvo em '{out_path}'")
