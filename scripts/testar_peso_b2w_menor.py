@@ -6,7 +6,7 @@ resolve o confundimento — ver discussão registrada no projeto), dar mais
 peso especificamente aos poucos exemplos de "menor" dentro do B2W-Reviews
 (os 354 avaliadores reais com idade real <18 — ver
 src/collection/collect_b2w.py) durante o treino do baseline GERAL (as
-quatro fontes juntas). A lógica: são os únicos contra-exemplos do
+todas as fontes juntas). A lógica: são os únicos contra-exemplos do
 dataset onde idade varia sem trocar de gênero textual; se o modelo
 "presta mais atenção" neles (via sample_weight no Naive Bayes), talvez
 extraia mais sinal de idade real sem precisar de dado novo — mesmo
@@ -38,7 +38,10 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.metrics import accuracy_score, f1_score
 
-FONTES = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano", "B2W-Reviews"]
+FONTES = [
+    "CHILDES-PT", "Essay-BR", "Redações do 5º ano",
+    "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática",
+]
 
 
 def load_config(path: str = "configs/config.yaml") -> dict:
@@ -85,7 +88,7 @@ def main():
     max_features = cfg["max_features"]
 
     report_lines = [
-        "Teste: dar mais peso aos menores reais do B2W-Reviews no baseline GERAL (4 fontes)",
+        "Teste: dar mais peso aos menores reais do B2W-Reviews no baseline GERAL (todas as fontes)",
         f"ngram_range={ngram_range}, max_features={max_features}",
         "Objetivo: extrair mais sinal dos únicos contra-exemplos do dataset (idade real",
         "variando dentro do mesmo gênero textual) sem coletar dado novo.",
@@ -129,7 +132,7 @@ def main():
         clf = MultinomialNB()
         clf.fit(X_train, y_train, sample_weight=sample_weight)
         res = avaliar_por_fonte_classe(vectorizer, clf, val, y_val, report_lines)
-        for line in report_lines[-7:]:
+        for line in report_lines[-(3 + len(FONTES)):]:
             print(line)
         resultados.append((mult, res))
 

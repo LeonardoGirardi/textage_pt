@@ -47,7 +47,10 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.metrics import accuracy_score, f1_score
 
-FONTES = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano", "B2W-Reviews"]
+FONTES = [
+    "CHILDES-PT", "Essay-BR", "Redações do 5º ano",
+    "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática",
+]
 SEED = 42
 
 
@@ -124,7 +127,7 @@ def main():
     clf_original = MultinomialNB()
     clf_original.fit(X_train_original, y_train)
     acc_original = avaliar_por_fonte(vec_original, clf_original, val, y_val, report_lines)
-    for line in report_lines[-6:]:
+    for line in report_lines[-(1 + len(FONTES)):]:
         print(line)
 
     print("\n🔀 Embaralhando a ordem das palavras (treino e validação)...")
@@ -140,7 +143,7 @@ def main():
     clf_embaralhado = MultinomialNB()
     clf_embaralhado.fit(X_train_embaralhado, y_train)
     acc_embaralhado = avaliar_por_fonte(vec_embaralhado, clf_embaralhado, val, y_val, report_lines)
-    for line in report_lines[-6:]:
+    for line in report_lines[-(1 + len(FONTES)):]:
         print(line)
 
     print("\n=== INTERPRETAÇÃO ===")
