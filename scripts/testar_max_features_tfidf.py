@@ -24,15 +24,12 @@ Uso:
 Lê: data/final/textage_pt_{train,val}.csv
 Gera: outputs/results/tfidf_naive_bayes/varredura_max_features.txt
       outputs/results/tfidf_naive_bayes/varredura_max_features.csv
-      outputs/results/tfidf_naive_bayes/varredura_max_features.png
+      (gráfico: scripts/gerar_graficos.py -> outputs/plots/varredura_max_features/)
 """
 
 import time
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import yaml
@@ -119,50 +116,8 @@ def main():
     ]
     (OUT_DIR / "varredura_max_features.txt").write_text("\n".join(rel), encoding="utf-8")
 
-    plotar(df, vocab_total)
     print(f"\n💾 Resultados em {OUT_DIR}/varredura_max_features.*  ({time.perf_counter() - t0:.0f}s)")
 
-
-def plotar(df: pd.DataFrame, vocab_total: int):
-    azul, laranja, texto, texto2, grade = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e", "#e4e3df"
-    x = df["vocab"].to_numpy()
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.6))
-
-    for ax in (ax1, ax2):
-        ax.set_xscale("log")
-        ax.grid(True, color=grade, linewidth=0.8)
-        ax.set_axisbelow(True)
-        for s in ("top", "right"):
-            ax.spines[s].set_visible(False)
-        for s in ("left", "bottom"):
-            ax.spines[s].set_color(grade)
-        ax.tick_params(colors=texto2, labelsize=9)
-        ax.axvline(50_000, color=texto2, linestyle=":", linewidth=1)
-        ax.set_xlabel("Tamanho do vocabulário (nº de features, escala log)", color=texto2, fontsize=9)
-
-    ax1.plot(x, df["f1_val"], color=azul, linewidth=2, marker="o", markersize=6)
-    ax1.plot(x, df["loso_media"], color=laranja, linewidth=2, marker="o", markersize=6)
-    ax1.set_ylim(0, 1)
-    ax1.set_ylabel("Métrica", color=texto2, fontsize=9)
-    ax1.set_title("Desempenho x tamanho do vocabulário", loc="left", color=texto, fontsize=11)
-    ax1.annotate("F1 macro (validação)", (x[-1], df["f1_val"].iloc[-1]), xytext=(-4, 8),
-                 textcoords="offset points", ha="right", color=texto, fontsize=9)
-    ax1.annotate("Acerto na fonte excluída (LOSO, média)", (x[-1], df["loso_media"].iloc[-1]),
-                 xytext=(-4, -16), textcoords="offset points", ha="right", color=texto, fontsize=9)
-    ax1.text(50_000, 0.02, " 50k (atual)", color=texto2, fontsize=8)
-
-    ax2.plot(x, df["cobertura"] * 100, color=azul, linewidth=2, marker="o", markersize=6)
-    ax2.set_ylim(0, 100)
-    ax2.set_ylabel("% das ocorrências de termos cobertas", color=texto2, fontsize=9)
-    ax2.set_title(f"Cobertura do corpus (vocabulário total: {vocab_total:,})".replace(",", "."),
-                  loc="left", color=texto, fontsize=11)
-    i50 = int(np.flatnonzero(df["max_features"].astype(str) == "50000")[0])
-    ax2.annotate(f"{df['cobertura'].iloc[i50]:.1%}".replace(".", ","), (x[i50], df["cobertura"].iloc[i50] * 100),
-                 xytext=(-6, 8), textcoords="offset points", ha="right", color=texto, fontsize=9)
-
-    fig.tight_layout()
-    fig.savefig(OUT_DIR / "varredura_max_features.png", dpi=160, facecolor="white")
-    plt.close(fig)
 
 
 if __name__ == "__main__":

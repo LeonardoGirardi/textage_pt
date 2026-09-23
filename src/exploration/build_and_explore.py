@@ -25,7 +25,6 @@ import json
 import sys
 from pathlib import Path
 import pandas as pd
-import matplotlib.pyplot as plt
 import yaml
 
 # Garante que 'src.cleaning'/'src.features' sejam importáveis mesmo quando o
@@ -40,12 +39,6 @@ from src.features.extract_features import (  # noqa: E402
     FEATURE_COLUMNS,
 )
 
-try:
-    from wordcloud import WordCloud
-    HAS_WC = True
-except ImportError:
-    HAS_WC = False
-    print("⚠️  wordcloud não instalado — word clouds serão pulados")
 
 
 def load_config(path: str = "configs/config.yaml") -> dict:
@@ -154,9 +147,8 @@ def save_dataset(df: pd.DataFrame, config: dict):
 # Análise Exploratória
 # ---------------------------------------------------------------------------
 
-def eda(df: pd.DataFrame, plots_dir: str = "outputs/plots"):
-    """Gera estatísticas e gráficos exploratórios."""
-    Path(plots_dir).mkdir(parents=True, exist_ok=True)
+def eda(df: pd.DataFrame):
+    """Imprime estatísticas exploratórias (gráficos: scripts/gerar_graficos.py)."""
 
     print("\n" + "=" * 55)
     print("  ANÁLISE EXPLORATÓRIA — TextAge-PT")
@@ -216,196 +208,22 @@ def eda(df: pd.DataFrame, plots_dir: str = "outputs/plots"):
             unique = len(set(words))
             print(f"  {tag:15s}: {len(words):>10,} palavras | {unique:>8,} únicas | ratio {unique/len(words):.3f}")
 
-    # ---------- 6. Gráficos ----------
-    _plot_overview(df, total, n_underage, n_ofage, plots_dir)
-    _plot_sources(df, plots_dir)
-    _plot_length(df, plots_dir)
-    if not df_com_idade.empty:
-        _plot_age_dist(df_com_idade, plots_dir)
-    if HAS_WC:
-        _plot_wordclouds(df, plots_dir)
+    print("\n(gráficos do dataset: python scripts/gerar_graficos.py -> outputs/plots/dataset/)")
 
-    print(f"\n✅ Gráficos salvos em '{plots_dir}/'")
-
-
-def _plot_overview(df, total, n_underage, n_ofage, plots_dir):
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
-    fig.suptitle("TextAge-PT — Visão Geral", fontsize=14, fontweight="bold")
-
-    axes[0].pie(
-        [n_underage, n_ofage],
-        labels=["Menor (<18)", "Maior (≥18)"],
-        autopct="%1.1f%%",
-        colors=["#FF6B6B", "#4ECDC4"],
-        startangle=90,
-        textprops={"fontsize": 11},
-    )
-    axes[0].set_title("Distribuição por classe")
-
-    source_total = df.groupby("source")["underage"].agg(
-        menores="sum", total="count"
-    ).reset_index()
-    source_total["adultos"] = source_total["total"] - source_total["menores"]
-    source_total = source_total.sort_values("total", ascending=True)
-
-    axes[1].barh(source_total["source"], source_total["adultos"],
-                 color="#4ECDC4", label="Maior (≥18)")
-    axes[1].barh(source_total["source"], source_total["menores"],
-                 left=source_total["adultos"], color="#FF6B6B", label="Menor (<18)")
-    axes[1].set_xlabel("Entradas")
-    axes[1].set_title("Entradas por fonte")
-    axes[1].legend()
-
-    plt.tight_layout()
-    plt.savefig(f"{plots_dir}/01_visao_geral.png", dpi=150, bbox_inches="tight")
-    plt.close()
-
-
-def _plot_sources(df, plots_dir):
-    fig, ax = plt.subplots(figsize=(10, 5))
-    source_counts = df["source"].value_counts()
-
-    colors = []
-    for s in source_counts.index:
-        pct_minor = df[df["source"] == s]["underage"].mean()
-        colors.append("#FF6B6B" if pct_minor > 0.5 else "#4ECDC4")
-
-    source_counts.plot(kind="bar", ax=ax, color=colors, edgecolor="white")
-    ax.set_title(
-        "Entradas por fonte\n(vermelho = predomina menores, verde = predomina adultos)",
-        fontsize=12,
-    )
-    ax.set_xlabel("")
-    ax.set_ylabel("Entradas")
-    ax.tick_params(axis="x", rotation=30)
-    for p in ax.patches:
-        ax.annotate(
-            f"{int(p.get_height()):,}",
-            (p.get_x() + p.get_width() / 2, p.get_height()),
-            ha="center", va="bottom", fontsize=9,
-        )
-    plt.tight_layout()
-    plt.savefig(f"{plots_dir}/02_por_fonte.png", dpi=150, bbox_inches="tight")
-    plt.close()
-
-
-def _plot_length(df, plots_dir):
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
-    fig.suptitle("Comprimento das entradas", fontsize=13, fontweight="bold")
-
-    df_plot = df[df["n_words"] <= 200].copy()
-    for label, tag, color in [
-        (True,  "Menor (<18)", "#FF6B6B"),
-        (False, "Maior (≥18)", "#4ECDC4"),
-    ]:
-        subset = df_plot[df_plot["underage"] == label]["n_words"]
-        axes[0].hist(subset, bins=50, alpha=0.6, label=tag, color=color)
-        axes[1].boxplot(
-            subset,
-            positions=[0 if label else 1],
-            patch_artist=True,
-            boxprops=dict(facecolor=color, alpha=0.6),
-        )
-
-    axes[0].set_xlabel("Número de palavras")
-    axes[0].set_ylabel("Frequência")
-    axes[0].set_title("Histograma")
-    axes[0].legend()
-
-    axes[1].set_xticks([0, 1])
-    axes[1].set_xticklabels(["Menor (<18)", "Maior (≥18)"])
-    axes[1].set_ylabel("Número de palavras")
-    axes[1].set_title("Boxplot")
-
-    plt.tight_layout()
-    plt.savefig(f"{plots_dir}/03_comprimento.png", dpi=150, bbox_inches="tight")
-    plt.close()
-
-
-def _plot_age_dist(df_com_idade, plots_dir):
-    fig, ax = plt.subplots(figsize=(12, 4))
-    age_counts = df_com_idade["age"].astype(int).value_counts().sort_index()
-    colors = ["#FF6B6B" if age < 18 else "#4ECDC4" for age in age_counts.index]
-    age_counts.plot(kind="bar", ax=ax, color=colors, edgecolor="white", width=0.8)
-
-    ages_list = list(age_counts.index)
-    has_minor = any(a < 18 for a in ages_list)
-    has_adult = any(a >= 18 for a in ages_list)
-    if has_minor and has_adult:
-        last_minor_idx = max(i for i, a in enumerate(ages_list) if a < 18)
-        ax.axvline(
-            x=last_minor_idx + 0.5, color="black", linestyle="--",
-            linewidth=1.5, label="corte: 18 anos (ECA)",
-        )
-        ax.legend()
-
-    ax.set_title(
-        "Distribuição por idade (fontes com idade anotada)\n(vermelho = menores, verde = adultos)",
-        fontsize=12,
-    )
-    ax.set_xlabel("Idade (anos)")
-    ax.set_ylabel("Entradas")
-    ax.tick_params(axis="x", rotation=45)
-    plt.tight_layout()
-    plt.savefig(f"{plots_dir}/04_distribuicao_idades.png", dpi=150, bbox_inches="tight")
-    plt.close()
-
-
-def _plot_wordclouds(df, plots_dir):
-    stopwords_pt = {
-        "de", "a", "o", "que", "e", "do", "da", "em", "um", "para", "com",
-        "uma", "os", "no", "se", "na", "por", "mais", "as", "dos", "como",
-        "mas", "ao", "ele", "das", "à", "seu", "sua", "ou", "quando", "muito",
-        "nos", "já", "eu", "também", "só", "pelo", "pela", "até", "isso",
-        "ela", "entre", "depois", "sem", "mesmo", "aos", "seus", "quem",
-        "nas", "me", "esse", "eles", "você", "essa", "num", "nem", "suas",
-        "meu", "às", "minha", "numa", "pelos", "elas", "havia", "seja",
-        "qual", "será", "nós", "tenho", "lhe", "deles", "essas", "esses",
-        "pelas", "este", "dele", "tu", "te", "vocês", "vos", "lhes", "meus",
-        "minhas", "teu", "tua", "teus", "tuas", "nosso", "nossa", "nossos",
-        "nossas", "dela", "delas", "esta", "estes", "estas", "aquele",
-        "aquela", "aqueles", "aquelas", "isto", "aquilo", "estou", "está",
-        "estamos", "estão", "estive", "estava", "foram", "ser", "ter",
-    }
-
-    for label in [True, False]:
-        tag    = "menores" if label else "adultos"
-        subset = df[df["underage"] == label]["text"].dropna()
-        if subset.empty:
-            continue
-        subset = subset.sample(min(10_000, len(subset)), random_state=42)
-        text   = " ".join(subset.tolist()).lower()
-        if not text.strip():
-            continue
-        wc = WordCloud(
-            width=1000, height=500,
-            background_color="white",
-            colormap="RdYlBu" if label else "viridis",
-            max_words=150,
-            stopwords=stopwords_pt,
-        ).generate(text)
-        plt.figure(figsize=(12, 6))
-        plt.imshow(wc, interpolation="bilinear")
-        plt.axis("off")
-        plt.title(f"Palavras mais frequentes — {tag}", fontsize=14, fontweight="bold")
-        plt.tight_layout()
-        plt.savefig(f"{plots_dir}/05_wordcloud_{tag}.png", dpi=150, bbox_inches="tight")
-        plt.close()
-        print(f"  Word cloud salvo: {plots_dir}/05_wordcloud_{tag}.png")
 
 
 # ---------------------------------------------------------------------------
 # Análise comparativa dos atributos linguísticos (menor vs. maior de idade)
 # ---------------------------------------------------------------------------
 
-def feature_eda(df: pd.DataFrame, plots_dir: str = "outputs/plots") -> pd.DataFrame:
+def feature_eda(df: pd.DataFrame) -> pd.DataFrame:
     """
     Compara a distribuição de cada atributo de src/features/ entre menores
     e maiores de idade — evidência exploratória para a seção de resultados
     do artigo (na linha de schler:2006 / pennebaker:2003 / rangel:2013).
 
-    Retorna a tabela de médias por classe (também impressa no console) e
-    salva um gráfico com os atributos mais interpretáveis.
+    Retorna a tabela de médias por classe (também impressa no console);
+    o gráfico fica em scripts/gerar_graficos.py.
     """
     # is_numeric_dtype também é True para bool — verifica bool primeiro e
     # exclui, senão as colunas booleanas entram duplicadas na lista.
@@ -423,32 +241,10 @@ def feature_eda(df: pd.DataFrame, plots_dir: str = "outputs/plots") -> pd.DataFr
     print("\n📊 ATRIBUTOS LINGUÍSTICOS — MÉDIA POR CLASSE")
     print(resumo.round(4).to_string())
 
-    # Gráfico: alguns dos atributos mais interpretáveis, lado a lado
-    destaque = [
-        "type_token_ratio", "avg_sentence_length", "uppercase_ratio",
-        "first_person_ratio", "laughter_marker", "avg_syllables_per_word",
-    ]
-    destaque = [f for f in destaque if f in resumo.index]
-    if destaque:
-        fig, axes = plt.subplots(2, 3, figsize=(15, 8))
-        fig.suptitle("Atributos linguísticos por classe (menor vs. maior de idade)",
-                     fontsize=14, fontweight="bold")
-        for ax, feat in zip(axes.flat, destaque):
-            valores = [resumo.loc[feat, "Menor (<18)"], resumo.loc[feat, "Maior (≥18)"]]
-            ax.bar(["Menor (<18)", "Maior (≥18)"], valores,
-                   color=["#FF6B6B", "#4ECDC4"])
-            ax.set_title(feat)
-        plt.tight_layout()
-        Path(plots_dir).mkdir(parents=True, exist_ok=True)
-        out = f"{plots_dir}/06_atributos_linguisticos.png"
-        plt.savefig(out, dpi=150, bbox_inches="tight")
-        plt.close()
-        print(f"\n✅ Gráfico de atributos salvo em '{out}'")
-
     return resumo
 
 
-def feature_eda_by_source(df: pd.DataFrame, plots_dir: str = "outputs/plots") -> pd.DataFrame:
+def feature_eda_by_source(df: pd.DataFrame) -> pd.DataFrame:
     """
     Compara a distribuição de cada atributo por FONTE (não por classe).
 
@@ -469,33 +265,6 @@ def feature_eda_by_source(df: pd.DataFrame, plots_dir: str = "outputs/plots") ->
     print("\n📊 ATRIBUTOS LINGUÍSTICOS — MÉDIA POR FONTE")
     print("   (compare Essay-BR e CHILDES-PT: ambas são 'menor de idade', mas fontes distintas)")
     print(resumo.round(4).to_string())
-
-    destaque = [
-        "type_token_ratio", "avg_sentence_length", "uppercase_ratio",
-        "first_person_ratio", "laughter_marker", "avg_syllables_per_word",
-    ]
-    destaque = [f for f in destaque if f in resumo.index]
-    fontes = list(resumo.columns)
-    cores = ["#FF6B6B", "#FFA94D", "#4ECDC4", "#845EF7"][: len(fontes)]
-
-    if destaque:
-        fig, axes = plt.subplots(2, 3, figsize=(16, 9))
-        fig.suptitle(
-            "Atributos linguísticos por FONTE — Essay-BR e CHILDES-PT são ambas\n"
-            "'menor de idade', mas divergem tanto quanto de B2W ('maior de idade')",
-            fontsize=13, fontweight="bold",
-        )
-        for ax, feat in zip(axes.flat, destaque):
-            valores = [resumo.loc[feat, f] for f in fontes]
-            ax.bar(fontes, valores, color=cores)
-            ax.set_title(feat, fontsize=10)
-            ax.tick_params(axis="x", rotation=25, labelsize=8)
-        plt.tight_layout()
-        Path(plots_dir).mkdir(parents=True, exist_ok=True)
-        out = f"{plots_dir}/07_atributos_por_fonte.png"
-        plt.savefig(out, dpi=150, bbox_inches="tight")
-        plt.close()
-        print(f"\n✅ Gráfico de atributos por fonte salvo em '{out}'")
 
     return resumo
 
@@ -573,9 +342,9 @@ if __name__ == "__main__":
     eda(df_public)
 
     print("\n📊 Comparando atributos entre menores e maiores de idade...")
-    feature_eda(df, plots_dir="outputs/plots")
+    feature_eda(df)
 
     print("\n📊 Comparando atributos por fonte (evidência do confundimento classe/fonte)...")
-    feature_eda_by_source(df, plots_dir="outputs/plots")
+    feature_eda_by_source(df)
 
     print(f"\n⏱️  Tempo total de execução: {time.perf_counter() - _t_start:.1f}s")

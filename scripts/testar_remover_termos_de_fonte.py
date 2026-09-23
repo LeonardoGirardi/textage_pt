@@ -40,17 +40,15 @@ Uso:
     python scripts/testar_remover_termos_de_fonte.py --modelo svm # SVM linear
 
 Lê: data/final/textage_pt_{train,val}.csv
-Gera: outputs/results/tfidf_naive_bayes/remover_termos_de_fonte.{txt,csv,png}   (nb)
-      outputs/results/tfidf_algoritmos/remover_termos_de_fonte_{lr,svm}.{txt,csv,png}
+Gera: outputs/results/tfidf_naive_bayes/remover_termos_de_fonte.{txt,csv}   (nb)
+      outputs/results/tfidf_algoritmos/remover_termos_de_fonte_{lr,svm}.{txt,csv}
+      (gráficos: scripts/gerar_graficos.py -> outputs/plots/remover_termos_de_fonte/)
 """
 
 import argparse
 import time
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import yaml
@@ -168,38 +166,8 @@ def main():
     Path(f"{base}.txt").write_text("\n".join(rel), encoding="utf-8")
     print("\n" + "\n".join(rel))
 
-    plotar(df, nome_modelo, Path(f"{base}.png"))
     print(f"\n💾 {base}.*  ({time.perf_counter() - t0:.0f}s)")
 
-
-def plotar(df: pd.DataFrame, nome_modelo: str, out_png: Path):
-    azul, laranja, aqua = "#2a78d6", "#eb6834", "#1baf7a"
-    texto, texto2, grade = "#0b0b0b", "#52514e", "#e4e3df"
-    series = [("f1_idade", "F1 idade", azul),
-              ("detect_fonte", "Detectabilidade da fonte", laranja),
-              ("loso_media", "Acerto na fonte excluída (LOSO)", aqua)]
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.6), sharey=True)
-    for ax, v in zip(axes, VARIANTES):
-        d = df[df["variante"] == v]
-        for col, nome, cor in series:
-            ax.plot(d["pct_removido"], d[col], color=cor, linewidth=2, marker="o", markersize=6, label=nome)
-        ax.axhline(1 / 6, color=texto2, linestyle=":", linewidth=1)
-        ax.text(25, 1 / 6 - 0.04, "acaso p/ prever a fonte (1/6)", color=texto2, fontsize=8)
-        ax.set_ylim(0, 1)
-        ax.set_title(f"{nome_modelo} — ranking {v}", loc="left", color=texto, fontsize=11)
-        ax.set_xlabel("% dos termos removidos (mais associados à fonte primeiro)", color=texto2, fontsize=9)
-        ax.grid(True, color=grade, linewidth=0.8)
-        ax.set_axisbelow(True)
-        for s in ("top", "right"):
-            ax.spines[s].set_visible(False)
-        for s in ("left", "bottom"):
-            ax.spines[s].set_color(grade)
-        ax.tick_params(colors=texto2, labelsize=9)
-    axes[0].set_ylabel("Métrica", color=texto2, fontsize=9)
-    axes[0].legend(frameon=False, fontsize=9, loc="upper right", labelcolor=texto)
-    fig.tight_layout()
-    fig.savefig(out_png, dpi=160, facecolor="white")
-    plt.close(fig)
 
 
 if __name__ == "__main__":

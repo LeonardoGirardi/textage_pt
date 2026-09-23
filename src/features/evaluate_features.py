@@ -9,7 +9,7 @@ Três análises:
 
   1. Correlação com IDADE REAL, calculada SEPARADAMENTE dentro de cada fonte
      que tem idade individualmente variável (CHILDES-PT: 0-9 anos;
-     B2W-Reviews: 18-110 anos). Essencial: correlacionar direto com a classe
+     B2W-Reviews: 8-110 anos; Discurso & Gramática: 6-42 anos). Essencial: correlacionar direto com a classe
      (underage) misturando todas as fontes mediria o confundimento
      classe-fonte já documentado (cada fonte é 100% de uma classe), não o
      efeito da idade em si. Calculando DENTRO de uma única fonte — onde a
@@ -38,14 +38,12 @@ Saídas em outputs/results/dataset/ (diagnóstico do dataset, não depende de
 qual classificador é treinado em cima):
   - correlacao_idade_childes_pt.csv
   - correlacao_idade_b2w_reviews.csv
+  - correlacao_idade_discurso_gramatica.csv
   - matriz_correlacao_atributos.csv
   - atributos_redundantes.csv (só os pares acima do limiar)
   - correlacao_classe_underage.csv
-Saídas em outputs/plots/:
-  - 08_correlacao_idade_childes_pt.png
-  - 09_correlacao_idade_b2w_reviews.png
-  - 10_matriz_correlacao_atributos.png
-  - 11_correlacao_classe_underage.png
+Gráficos: scripts/gerar_graficos.py lê esses CSVs e desenha em
+outputs/plots/dataset/.
 
 Leitura dos resultados: correlação aqui é EVIDÊNCIA, não decisão automática.
 Um atributo com |r| baixo dentro de cada fonte não necessariamente é inútil
@@ -63,7 +61,6 @@ import time
 from pathlib import Path
 
 import pandas as pd
-import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.features.extract_features import FEATURE_COLUMNS  # noqa: E402
@@ -75,7 +72,11 @@ from src.features.extract_features import FEATURE_COLUMNS  # noqa: E402
 # preparado (build_dataset() já mapeia o id bruto pro rótulo de exibição
 # via SOURCE_LABELS antes de salvar — usar o id bruto aqui não bateria com
 # nada e o filtro ficaria sempre vazio). Valor = slug pra nome de arquivo.
-_SOURCES_COM_IDADE_VARIAVEL = {"CHILDES-PT": "childes_pt", "B2W-Reviews": "b2w_reviews"}
+_SOURCES_COM_IDADE_VARIAVEL = {
+    "CHILDES-PT": "childes_pt",
+    "B2W-Reviews": "b2w_reviews",
+    "Discurso & Gramática": "discurso_gramatica",
+}
 
 # Limiar para reportar um par de atributos como redundante
 _REDUNDANCY_THRESHOLD = 0.8
@@ -98,7 +99,6 @@ def _prep_numeric(df: pd.DataFrame, cols: list) -> pd.DataFrame:
 
 def correlacao_com_idade(
     df: pd.DataFrame,
-    plots_dir: str = "outputs/plots",
     results_dir: str = "outputs/results/dataset",
 ) -> dict:
     """
@@ -106,11 +106,10 @@ def correlacao_com_idade(
     (Pearson e Spearman) cada atributo numérico com a idade real dentro
     daquela fonte. Retorna {fonte: DataFrame ordenado por |pearson_r| desc}.
     """
-    Path(plots_dir).mkdir(parents=True, exist_ok=True)
     Path(results_dir).mkdir(parents=True, exist_ok=True)
 
     resultados = {}
-    for i, (label, slug) in enumerate(_SOURCES_COM_IDADE_VARIAVEL.items()):
+    for label, slug in _SOURCES_COM_IDADE_VARIAVEL.items():
         subset = df[df["source"] == label].copy()
         subset["age"] = pd.to_numeric(subset["age"], errors="coerce")
         subset = subset[subset["age"].notna()]
@@ -146,18 +145,6 @@ def correlacao_com_idade(
         print(result_df.head(15).to_string(index=False))
         print(f"  💾 {out_csv}")
 
-        top = result_df.head(15).iloc[::-1]
-        fig, ax = plt.subplots(figsize=(8, 6))
-        colors = ["#d62728" if v < 0 else "#1f77b4" for v in top["pearson_r"]]
-        ax.barh(top["atributo"], top["pearson_r"], color=colors)
-        ax.set_xlabel("Correlação de Pearson com idade real")
-        ax.set_title(f"Correlação atributo x idade — {label}")
-        ax.axvline(0, color="black", linewidth=0.8)
-        plt.tight_layout()
-        plot_path = Path(plots_dir) / f"{8 + i:02d}_correlacao_idade_{slug}.png"
-        plt.savefig(plot_path, dpi=120)
-        plt.close(fig)
-        print(f"  💾 {plot_path}")
 
         resultados[slug] = result_df
 
@@ -166,7 +153,6 @@ def correlacao_com_idade(
 
 def matriz_redundancia(
     df: pd.DataFrame,
-    plots_dir: str = "outputs/plots",
     results_dir: str = "outputs/results/dataset",
     threshold: float = _REDUNDANCY_THRESHOLD,
 ) -> pd.DataFrame:
@@ -175,7 +161,6 @@ def matriz_redundancia(
     dataset inteiro (todas as fontes) — aqui o objetivo não é medir efeito
     de idade, é detectar redundância entre atributos.
     """
-    Path(plots_dir).mkdir(parents=True, exist_ok=True)
     Path(results_dir).mkdir(parents=True, exist_ok=True)
 
     feats = _prep_numeric(df, FEATURE_COLUMNS)
@@ -206,26 +191,12 @@ def matriz_redundancia(
     else:
         print("  Nenhum par acima do limiar — sem redundância óbvia detectada.")
 
-    fig, ax = plt.subplots(figsize=(12, 10))
-    im = ax.imshow(corr.values, vmin=-1, vmax=1, cmap="RdBu_r")
-    ax.set_xticks(range(len(cols)))
-    ax.set_xticklabels(cols, rotation=90, fontsize=6)
-    ax.set_yticks(range(len(cols)))
-    ax.set_yticklabels(cols, fontsize=6)
-    ax.set_title("Matriz de correlação entre atributos linguísticos")
-    fig.colorbar(im, ax=ax, shrink=0.8)
-    plt.tight_layout()
-    plot_path = Path(plots_dir) / "10_matriz_correlacao_atributos.png"
-    plt.savefig(plot_path, dpi=120)
-    plt.close(fig)
-    print(f"  💾 {plot_path}")
 
     return corr
 
 
 def correlacao_com_classe(
     df: pd.DataFrame,
-    plots_dir: str = "outputs/plots",
     results_dir: str = "outputs/results/dataset",
 ) -> pd.DataFrame:
     """
@@ -249,7 +220,6 @@ def correlacao_com_classe(
     quantificado. Os dois números lado a lado (este + correlacao_com_idade)
     são o retrato mais completo de cada atributo.
     """
-    Path(plots_dir).mkdir(parents=True, exist_ok=True)
     Path(results_dir).mkdir(parents=True, exist_ok=True)
 
     feats = _prep_numeric(df, FEATURE_COLUMNS)
@@ -278,18 +248,6 @@ def correlacao_com_classe(
     print(result_df.head(15).to_string(index=False))
     print(f"  💾 {out_csv}")
 
-    top = result_df.head(15).iloc[::-1]
-    fig, ax = plt.subplots(figsize=(8, 6))
-    colors = ["#d62728" if v < 0 else "#1f77b4" for v in top["pearson_r"]]
-    ax.barh(top["atributo"], top["pearson_r"], color=colors)
-    ax.set_xlabel("Correlação de Pearson (point-biserial) com a classe (menor=1)")
-    ax.set_title("Correlação atributo × classe menor/maior — dataset inteiro")
-    ax.axvline(0, color="black", linewidth=0.8)
-    plt.tight_layout()
-    plot_path = Path(plots_dir) / "11_correlacao_classe_underage.png"
-    plt.savefig(plot_path, dpi=120)
-    plt.close(fig)
-    print(f"  💾 {plot_path}")
 
     return result_df
 

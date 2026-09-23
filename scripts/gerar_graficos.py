@@ -1,0 +1,883 @@
+"""
+scripts/gerar_graficos.py
+
+Gera os gráficos de TODOS os experimentos a partir dos resultados já
+salvos em outputs/results/ (não treina nada — só lê e plota). Cada
+experimento vai pra sua própria pasta em outputs/plots/<experimento>/, e
+um índice (outputs/plots/LEIAME.md) diz o que tem em cada pasta.
+
+Experimentos que salvam .csv são lidos direto; os mais antigos só salvam
+.txt, e aqui os números são extraídos dos blocos "=== TÍTULO ===" do
+relatório (formato comum a todos os scripts de scripts/).
+
+Se o resultado de um experimento não existir ainda, o gráfico dele é
+pulado com um aviso — rode o script do experimento e depois este de novo.
+Gráficos do dataset (outputs/plots/dataset/) leem
+data/final/textage_pt_prepared.parquet e os CSVs de
+src/features/evaluate_features.py.
+
+Uso:
+    python scripts/gerar_graficos.py
+"""
+
+import json
+import re
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap
+
+RES = Path("outputs/results")
+PLOTS = Path("outputs/plots")
+
+# --- paleta (categórica em ordem fixa; cor acompanha a entidade) ---
+AZUL, LARANJA, AQUA, AMARELO = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"
+TEXTO, TEXTO2, GRADE, SUPERFICIE = "#0b0b0b", "#52514e", "#e4e3df", "#ffffff"
+COR_ALGORITMO = {"Naive Bayes": AZUL, "Regressão Logística": LARANJA, "SVM linear": AQUA, "Random Forest": AMARELO}
+SEQ_AZUL = LinearSegmentedColormap.from_list(
+    "seq_azul", ["#f3f7fd", "#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"])
+
+FONTES = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano", "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática"]
+CURTO = {"CHILDES-PT": "CHILDES", "Essay-BR": "Essay-BR", "Redações do 5º ano": "Redações 5º",
+         "B2W-Reviews": "B2W", "C-ORAL-BRASIL": "C-ORAL", "Discurso & Gramática": "D&G"}
+
+INDICE = {}  # pasta -> descrição, vira o LEIAME.md
+
+
+# ============================== utilitários ==============================
+
+def estilo(ax, grade_y=True, grade_x=False):
+    ax.set_facecolor(SUPERFICIE)
+    ax.grid(False)
+    if grade_y:
+        ax.yaxis.grid(True, color=GRADE, linewidth=0.8)
+    if grade_x:
+        ax.xaxis.grid(True, color=GRADE, linewidth=0.8)
+    ax.set_axisbelow(True)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color(GRADE)
+    ax.tick_params(colors=TEXTO2, labelsize=9)
+
+
+def titulo(ax, texto):
+    ax.set_title(texto, loc="left", color=TEXTO, fontsize=11)
+
+
+def rotulos(ax, x=None, y=None):
+    if x:
+        ax.set_xlabel(x, color=TEXTO2, fontsize=9)
+    if y:
+        ax.set_ylabel(y, color=TEXTO2, fontsize=9)
+
+
+def salvar(fig, pasta: str, nome: str):
+    d = PLOTS / pasta
+    d.mkdir(parents=True, exist_ok=True)
+    fig.tight_layout()
+    fig.savefig(d / f"{nome}.png", dpi=160, facecolor=SUPERFICIE)
+    plt.close(fig)
+    print(f"  🖼️  {d / nome}.png")
+
+
+def legenda(ax, **kw):
+    ax.legend(frameon=False, fontsize=9, labelcolor=TEXTO, **kw)
+
+
+def legenda_topo(ax):
+    """Legenda centralizada na folga acima das barras (não cobre dado)."""
+    ax.legend(frameon=False, fontsize=9, labelcolor=TEXTO, loc="upper center", ncols=2)
+
+
+def barras(ax, categorias, series: dict, ylim=(0, 1.22), fmt="{:.2f}", rotulo_valores=True):
+    """Barras agrupadas. series = {nome: (valores, cor)}. Rótulo de valor em cima de cada barra."""
+    n = len(series)
+    x = np.arange(len(categorias))
+    largura = 0.8 / n
+    for i, (nome, (valores, cor)) in enumerate(series.items()):
+        pos = x - 0.4 + largura * (i + 0.5)
+        ax.bar(pos, valores, width=largura * 0.92, color=cor, label=nome, edgecolor=SUPERFICIE, linewidth=1)
+        if rotulo_valores:
+            for px, v in zip(pos, valores):
+                if not np.isnan(v):
+                    ax.text(px, v + (ylim[1] - ylim[0]) * 0.01, fmt.format(v), ha="center", va="bottom",
+                            fontsize=7 if n > 2 else 8, color=TEXTO2)
+    ax.set_xticks(x, categorias)
+    ax.set_ylim(*ylim)
+    if ylim[1] > 1:  # folga acima de 1.0 é só p/ rótulos e legenda — eixo vai até 1.0
+        ax.set_yticks(np.linspace(0, 1, 6))
+        ax.spines["left"].set_bounds(0, 1)
+    estilo(ax)
+
+
+def heatmap(ax, matriz, linhas, colunas, fmt="{:.2f}", vmin=0, vmax=1, destaque_diagonal=None):
+    matriz = np.asarray(matriz, dtype=float)
+    ax.imshow(matriz, cmap=SEQ_AZUL, vmin=vmin, vmax=vmax, aspect="auto")
+    for i in range(matriz.shape[0]):
+        for j in range(matriz.shape[1]):
+            v = matriz[i, j]
+            if np.isnan(v):
+                continue
+            claro = (v - vmin) / (vmax - vmin) > 0.55
+            peso = "bold" if destaque_diagonal and destaque_diagonal(i, j) else "normal"
+            ax.text(j, i, fmt.format(v), ha="center", va="center", fontsize=8,
+                    color="#ffffff" if claro else TEXTO, fontweight=peso)
+    ax.set_xticks(range(len(colunas)), colunas)
+    ax.set_yticks(range(len(linhas)), linhas)
+    ax.tick_params(colors=TEXTO2, labelsize=9, length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    if destaque_diagonal:
+        for i in range(matriz.shape[0]):
+            for j in range(matriz.shape[1]):
+                if destaque_diagonal(i, j):
+                    ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, edgecolor=LARANJA, linewidth=2))
+
+
+def matriz_confusao(ax, cm, titulo_txt):
+    cm = np.asarray(cm, dtype=float)
+    pct = cm / cm.sum(axis=1, keepdims=True)
+    ax.imshow(pct, cmap=SEQ_AZUL, vmin=0, vmax=1)
+    for i in range(2):
+        for j in range(2):
+            ax.text(j, i, f"{int(cm[i, j]):,}\n({pct[i, j]:.1%})".replace(",", "."), ha="center", va="center",
+                    fontsize=9, color="#ffffff" if pct[i, j] > 0.55 else TEXTO)
+    ax.set_xticks([0, 1], ["maior", "menor"])
+    ax.set_yticks([0, 1], ["maior", "menor"])
+    ax.tick_params(colors=TEXTO2, labelsize=9, length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    rotulos(ax, "Previsto", "Real")
+    titulo(ax, titulo_txt)
+
+
+# ============================== leitura dos .txt ==============================
+
+def ler_blocos(path: Path) -> list:
+    """Divide um relatório em blocos '=== TÍTULO ===' e extrai os números de cada um."""
+    texto = path.read_text(encoding="utf-8")
+    partes = re.split(r"^\s*=== (.+?) ===\s*$", texto, flags=re.M)
+    blocos = []
+    for tit, corpo in zip(partes[1::2], partes[2::2]):
+        b = {"titulo": tit.strip(), "fontes": {}, "extras": {}}
+        m = re.search(r"Acurácia: ([\d.]+)\s*\|\s*F1 macro: ([\d.]+)", corpo)
+        if m:
+            b["acc"], b["f1"] = float(m.group(1)), float(m.group(2))
+        for nome, v in re.findall(r"^\s{4}(\S.*?)\s*: recall ([\d.]+)\s+\(n=", corpo, flags=re.M):
+            b["fontes"][nome.strip()] = float(v)
+        for nome, v in re.findall(r"↳ (.+?) \(n=\d+\): recall ([\d.]+)", corpo):
+            b["extras"][nome.strip()] = float(v)
+        for nome, v in re.findall(r"^\s+(Acurácia|F1 macro|Recall menor|Recall maior|ROC-AUC)[^:\n]*:\s*([\d.]+)",
+                                  corpo, flags=re.M):
+            b["extras"].setdefault(nome, float(v))
+        m = re.search(r"\[\[\s*(\d+)\s+(\d+)\]\s*\[\s*(\d+)\s+(\d+)\]\]", corpo)
+        if m:
+            a, b_, c, d = map(int, m.groups())
+            b["cm"] = [[a, b_], [c, d]]
+        blocos.append(b)
+    return blocos
+
+
+def ler_subblocos(path: Path) -> list:
+    """Para experimentos que usam '--- título ---' (b2w/dg idade real)."""
+    texto = path.read_text(encoding="utf-8")
+    partes = re.split(r"^--- (.+?) ---\s*$", texto, flags=re.M)
+    saida = []
+    for tit, corpo in zip(partes[1::2], partes[2::2]):
+        met = {}
+        for nome, v in re.findall(r"^\s+(Acurácia|F1 macro|Recall menor|Recall maior|ROC-AUC)[^:\n]*:\s*([\d.]+)",
+                                  corpo, flags=re.M):
+            met.setdefault(nome, float(v))
+        saida.append((tit.strip(), met))
+    return saida
+
+
+def ler_top(path: Path, cabecalho: str) -> pd.Series:
+    texto = path.read_text(encoding="utf-8")
+    i = texto.find(cabecalho)
+    if i < 0:
+        return pd.Series(dtype=float)
+    itens = {}
+    for linha in texto[i:].splitlines()[1:]:
+        m = re.match(r"^\s+(\w+)\s*:\s*([+-]?[\d.]+)\s*$", linha)
+        if m:
+            itens[m.group(1)] = float(m.group(2))
+        elif itens and not linha.strip():
+            break
+    return pd.Series(itens)
+
+
+def existe(*paths) -> bool:
+    faltando = [p for p in paths if not Path(p).exists()]
+    for p in faltando:
+        print(f"  ⚠️  pulando: {p} não existe")
+    return not faltando
+
+
+# ============================== gráficos por experimento ==============================
+
+def baseline_tfidf_nb():
+    p = RES / "tfidf_naive_bayes/baseline_relatorio.txt"
+    if not existe(p):
+        return
+    blocos = {b["titulo"]: b for b in ler_blocos(p)}
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4))
+    for ax, nome in zip(axes, ["VALIDAÇÃO", "TESTE"]):
+        matriz_confusao(ax, blocos[nome]["cm"], f"{nome.capitalize()} — acurácia {blocos[nome]['extras']['Acurácia']:.3f}")
+    salvar(fig, "baseline_tfidf_nb", "matriz_confusao")
+
+    p2 = RES / "tfidf_naive_bayes/ablacao_leave_one_source_out.txt"
+    if existe(p2):
+        ctrl = ler_blocos(p2)[0]["fontes"]
+        fig, ax = plt.subplots(figsize=(8, 4))
+        barras(ax, [CURTO[f] for f in FONTES], {"Acerto": ([ctrl[f] for f in FONTES], AZUL)})
+        ax.get_legend() and ax.get_legend().remove()
+        rotulos(ax, y="Acerto na fonte (validação)")
+        titulo(ax, "TF-IDF + Naive Bayes — acerto por fonte (todas no treino)")
+        salvar(fig, "baseline_tfidf_nb", "acerto_por_fonte")
+    INDICE["baseline_tfidf_nb"] = "Baseline TF-IDF + Naive Bayes: matriz de confusão (val/teste) e acerto por fonte."
+
+
+def _loso_heatmap(p: Path, pasta: str, nome_modelo: str):
+    blocos = ler_blocos(p)
+    ctrl = next(b for b in blocos if b["titulo"].startswith("CONTROLE"))
+    linhas, matriz = ["nenhuma (controle)"], [[ctrl["fontes"].get(f, np.nan) for f in FONTES]]
+    excl = []
+    for f in FONTES:
+        b = next((b for b in blocos if b["titulo"] == f"SEM '{f}' NO TREINO"), None)
+        if b:
+            linhas.append(CURTO[f])
+            matriz.append([b["fontes"].get(g, np.nan) for g in FONTES])
+            excl.append((f, ctrl["fontes"][f], b["fontes"][f]))
+
+    fig, ax = plt.subplots(figsize=(8.5, 5))
+    heatmap(ax, matriz, linhas, [CURTO[f] for f in FONTES],
+            destaque_diagonal=lambda i, j: i > 0 and FONTES[j] == excl[i - 1][0])
+    rotulos(ax, "Fonte avaliada (validação)", "Fonte excluída do treino")
+    titulo(ax, f"{nome_modelo} — leave-one-source-out (acerto por fonte)")
+    salvar(fig, pasta, "heatmap_acerto_por_fonte")
+
+    fig, ax = plt.subplots(figsize=(8, 4))
+    barras(ax, [CURTO[f] for f, _, _ in excl],
+           {"Fonte no treino": ([c for _, c, _ in excl], AZUL), "Fonte fora do treino": ([e for _, _, e in excl], LARANJA)})
+    legenda_topo(ax)
+    rotulos(ax, y="Acerto na fonte (validação)")
+    titulo(ax, f"{nome_modelo} — acerto da fonte quando ela sai do treino")
+    salvar(fig, pasta, "queda_fonte_excluida")
+
+
+def loso_tfidf_nb():
+    p = RES / "tfidf_naive_bayes/ablacao_leave_one_source_out.txt"
+    if existe(p):
+        _loso_heatmap(p, "loso_tfidf_nb", "TF-IDF + Naive Bayes")
+        INDICE["loso_tfidf_nb"] = ("Leave-one-source-out do baseline: heatmap (linha = fonte excluída, "
+                                   "coluna = fonte avaliada; contorno = a fonte que saiu) e queda da fonte excluída.")
+
+
+def loso_atributos_rf():
+    p = RES / "atributos_linguisticos/ablacao_leave_one_source_out.txt"
+    if existe(p):
+        _loso_heatmap(p, "loso_atributos_rf", "Atributos linguísticos + Random Forest")
+        INDICE["loso_atributos_rf"] = "Mesmo leave-one-source-out, com Random Forest nos 39 atributos linguísticos."
+
+
+def atributos_classificadores():
+    p = RES / "atributos_linguisticos/classificadores_relatorio.txt"
+    if not existe(p):
+        return
+    blocos = {b["titulo"]: b for b in ler_blocos(p)}
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4))
+    for ax, (chave, nome) in zip(axes, [("LOGREG — VALIDAÇÃO", "Regressão Logística"),
+                                        ("RANDOM FOREST — VALIDAÇÃO", "Random Forest")]):
+        matriz_confusao(ax, blocos[chave]["cm"], f"{nome} — acurácia {blocos[chave]['extras']['Acurácia']:.3f}")
+    salvar(fig, "atributos_classificadores", "matriz_confusao_validacao")
+
+    coef = ler_top(p, "Top 10 atributos por peso")
+    imp = ler_top(p, "Top 10 atributos por importância")
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+    c = coef.iloc[::-1]
+    axes[0].barh(c.index, c.values, color=[LARANJA if v > 0 else AZUL for v in c.values], height=0.7)
+    axes[0].axvline(0, color=TEXTO2, linewidth=0.8)
+    estilo(axes[0], grade_y=False, grade_x=True)
+    rotulos(axes[0], "Coeficiente (laranja = puxa p/ menor, azul = puxa p/ maior)")
+    titulo(axes[0], "Regressão Logística — top 10 coeficientes")
+    i = imp.iloc[::-1]
+    axes[1].barh(i.index, i.values, color=AMARELO, height=0.7)
+    estilo(axes[1], grade_y=False, grade_x=True)
+    rotulos(axes[1], "Importância (redução de impureza)")
+    titulo(axes[1], "Random Forest — top 10 importâncias")
+    salvar(fig, "atributos_classificadores", "atributos_mais_importantes")
+    INDICE["atributos_classificadores"] = ("Regressão Logística e Random Forest nos atributos linguísticos: "
+                                           "matrizes de confusão e atributos mais importantes.")
+
+
+def comparacao_algoritmos_tfidf():
+    p = RES / "tfidf_algoritmos/comparacao_algoritmos.csv"
+    if not existe(p):
+        return
+    df = pd.read_csv(p, index_col=0)
+    algos = list(df.index)
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    barras(ax, algos, {"F1 macro (todas as fontes no treino)": (df["f1_val"].values, AZUL),
+                       "Acerto na fonte excluída (LOSO, média)": (df["loso_media"].values, LARANJA)})
+    legenda_topo(ax)
+    rotulos(ax, y="Métrica (validação)")
+    titulo(ax, "Algoritmos sobre TF-IDF — desempenho vs. generalização p/ fonte nova")
+    salvar(fig, "comparacao_algoritmos_tfidf", "f1_vs_loso")
+
+    fig, ax = plt.subplots(figsize=(8.5, 3.6))
+    heatmap(ax, df[[f"loso_{f}" for f in FONTES]].values, algos, [CURTO[f] for f in FONTES])
+    rotulos(ax, "Fonte excluída do treino (e avaliada)")
+    titulo(ax, "Acerto na fonte excluída, por algoritmo")
+    salvar(fig, "comparacao_algoritmos_tfidf", "loso_por_fonte")
+    INDICE["comparacao_algoritmos_tfidf"] = ("NB, Regressão Logística, SVM e Random Forest no mesmo TF-IDF: "
+                                             "F1 geral vs. acerto em fonte nunca vista (LOSO), e LOSO por fonte.")
+
+
+def curvas_aprendizado():
+    p = RES / "curvas_aprendizado/curvas_aprendizado.csv"
+    if not existe(p):
+        return
+    df = pd.read_csv(p)
+    for features, nome_feat in [("tfidf", "TF-IDF"), ("atributos", "atributos linguísticos")]:
+        d = df[df["features"] == features]
+        algos = list(dict.fromkeys(d["algoritmo"]))
+
+        # uma figura por métrica: small multiples, um painel por algoritmo (treino vs validação)
+        for metrica, rotulo_y, ylim in [("acc", "Acurácia", (0.5, 1.02)), ("logloss", "Log-loss (menor = melhor)", None)]:
+            com_valor = [a for a in algos if d[d["algoritmo"] == a][f"{metrica}_val"].notna().any()]
+            if not com_valor:
+                continue
+            fig, axes = plt.subplots(1, len(com_valor), figsize=(3.6 * len(com_valor), 3.8), sharey=True, squeeze=False)
+            for ax, a in zip(axes[0], com_valor):
+                da = d[d["algoritmo"] == a]
+                ax.plot(da["n_treino"], da[f"{metrica}_treino"], color=AZUL, linewidth=2, marker="o", markersize=5, label="Treino")
+                ax.plot(da["n_treino"], da[f"{metrica}_val"], color=LARANJA, linewidth=2, marker="o", markersize=5, label="Validação")
+                ax.set_xscale("log")
+                estilo(ax, grade_x=True)
+                if ylim:
+                    ax.set_ylim(*ylim)
+                titulo(ax, a)
+                rotulos(ax, "Nº de textos de treino (log)")
+            rotulos(axes[0][0], y=rotulo_y)
+            legenda(axes[0][0], loc="best")
+            fig.suptitle(f"Curva de aprendizado — {nome_feat}", x=0.01, ha="left", color=TEXTO, fontsize=12)
+            salvar(fig, "curvas_aprendizado", f"{features}_{metrica}")
+
+        # todos os algoritmos juntos, só validação
+        fig, ax = plt.subplots(figsize=(7, 4))
+        for a in algos:
+            da = d[d["algoritmo"] == a]
+            ax.plot(da["n_treino"], da["acc_val"], color=COR_ALGORITMO[a], linewidth=2, marker="o", markersize=5, label=a)
+        ax.set_xscale("log")
+        estilo(ax, grade_x=True)
+        rotulos(ax, "Nº de textos de treino (log)", "Acurácia na validação")
+        legenda(ax, loc="lower right")
+        titulo(ax, f"Acurácia na validação x tamanho do treino — {nome_feat}")
+        salvar(fig, "curvas_aprendizado", f"{features}_comparacao_validacao")
+    INDICE["curvas_aprendizado"] = ("Equivalente a 'train loss' para modelos que não treinam por épocas: acurácia e "
+                                    "log-loss de treino vs. validação com treino crescente (2% a 100%). Distância "
+                                    "grande treino-validação = modelo decorando. SVM não tem log-loss (sem probabilidade).")
+
+
+def varredura_max_features():
+    p = RES / "tfidf_naive_bayes/varredura_max_features.csv"
+    if not existe(p):
+        return
+    df = pd.read_csv(p)
+    x = df["vocab"].to_numpy()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.6))
+    for ax in (ax1, ax2):
+        ax.set_xscale("log")
+        estilo(ax, grade_x=True)
+        ax.axvline(50_000, color=TEXTO2, linestyle=":", linewidth=1)
+        rotulos(ax, "Tamanho do vocabulário (nº de features, escala log)")
+    ax1.plot(x, df["f1_val"], color=AZUL, linewidth=2, marker="o", markersize=6)
+    ax1.plot(x, df["loso_media"], color=LARANJA, linewidth=2, marker="o", markersize=6)
+    ax1.set_ylim(0, 1)
+    rotulos(ax1, y="Métrica")
+    titulo(ax1, "Desempenho x tamanho do vocabulário")
+    ax1.annotate("F1 macro (validação)", (x[-1], df["f1_val"].iloc[-1]), xytext=(-4, 8),
+                 textcoords="offset points", ha="right", color=TEXTO, fontsize=9)
+    ax1.annotate("Acerto na fonte excluída (LOSO, média)", (x[-1], df["loso_media"].iloc[-1]),
+                 xytext=(-4, -16), textcoords="offset points", ha="right", color=TEXTO, fontsize=9)
+    ax1.text(50_000, 0.02, " 50k (atual)", color=TEXTO2, fontsize=8)
+    ax2.plot(x, df["cobertura"] * 100, color=AZUL, linewidth=2, marker="o", markersize=6)
+    ax2.set_ylim(0, 100)
+    rotulos(ax2, y="% das ocorrências de termos cobertas")
+    titulo(ax2, f"Cobertura do corpus (vocabulário total: {int(x[-1]):,})".replace(",", "."))
+    i50 = int(np.flatnonzero(df["max_features"].astype(str) == "50000")[0])
+    ax2.annotate(f"{df['cobertura'].iloc[i50]:.1%}".replace(".", ","), (x[i50], df["cobertura"].iloc[i50] * 100),
+                 xytext=(-6, 8), textcoords="offset points", ha="right", color=TEXTO, fontsize=9)
+    salvar(fig, "varredura_max_features", "desempenho_e_cobertura")
+
+    fig, ax = plt.subplots(figsize=(8.5, 4.2))
+    heatmap(ax, df[[f"loso_{f}" for f in FONTES]].values, df["max_features"].astype(str).tolist(), [CURTO[f] for f in FONTES])
+    rotulos(ax, "Fonte excluída do treino (e avaliada)", "max_features")
+    titulo(ax, "Acerto na fonte excluída, por tamanho de vocabulário")
+    salvar(fig, "varredura_max_features", "loso_por_fonte")
+    INDICE["varredura_max_features"] = ("Por que 50.000 features: F1, LOSO e cobertura do corpus para "
+                                        "vocabulários de 500 até sem teto.")
+
+
+def remover_termos_de_fonte():
+    arquivos = {"Naive Bayes": RES / "tfidf_naive_bayes/remover_termos_de_fonte.csv",
+                "Regressão Logística": RES / "tfidf_algoritmos/remover_termos_de_fonte_lr.csv",
+                "SVM linear": RES / "tfidf_algoritmos/remover_termos_de_fonte_svm.csv"}
+    dados = {a: pd.read_csv(p) for a, p in arquivos.items() if existe(p)}
+    if not dados:
+        return
+    series = [("f1_idade", "F1 idade", AZUL), ("detect_fonte", "Detectabilidade da fonte", LARANJA),
+              ("loso_media", "Acerto na fonte excluída (LOSO)", AQUA)]
+    slug = {"Naive Bayes": "nb", "Regressão Logística": "lr", "SVM linear": "svm"}
+    for algo, df in dados.items():
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.6), sharey=True)
+        for ax, v in zip(axes, ["intra-classe", "geral"]):
+            d = df[df["variante"] == v]
+            for col, nome, cor in series:
+                ax.plot(d["pct_removido"], d[col], color=cor, linewidth=2, marker="o", markersize=6, label=nome)
+            ax.axhline(1 / 6, color=TEXTO2, linestyle=":", linewidth=1)
+            ax.text(25, 1 / 6 - 0.04, "acaso p/ prever a fonte (1/6)", color=TEXTO2, fontsize=8)
+            ax.set_ylim(0, 1)
+            estilo(ax, grade_x=True)
+            titulo(ax, f"{algo} — ranking {v}")
+            rotulos(ax, "% dos termos removidos (mais associados à fonte primeiro)")
+        rotulos(axes[0], y="Métrica")
+        legenda(axes[0], loc="upper right")
+        salvar(fig, "remover_termos_de_fonte", f"curvas_{slug[algo]}")
+
+    # comparação entre algoritmos (ranking intra-classe), uma métrica por painel
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.2), sharey=True)
+    for ax, (col, nome, _) in zip(axes, series):
+        for algo, df in dados.items():
+            d = df[df["variante"] == "intra-classe"]
+            ax.plot(d["pct_removido"], d[col], color=COR_ALGORITMO[algo], linewidth=2, marker="o", markersize=5, label=algo)
+        ax.set_ylim(0, 1)
+        estilo(ax, grade_x=True)
+        titulo(ax, nome)
+        rotulos(ax, "% dos termos removidos")
+    rotulos(axes[0], y="Métrica (validação)")
+    legenda(axes[0], loc="lower left")
+    fig.suptitle("Remoção de termos de fonte (ranking intra-classe) — comparação entre algoritmos",
+                 x=0.01, ha="left", color=TEXTO, fontsize=12)
+    salvar(fig, "remover_termos_de_fonte", "comparacao_algoritmos")
+    INDICE["remover_termos_de_fonte"] = ("Tratamento para a fonte ficar menos detectável: remove progressivamente os "
+                                         "termos mais associados à fonte (chi²). Uma figura por algoritmo e uma comparando os três.")
+
+
+def vocab_compartilhado():
+    p = RES / "tfidf_naive_bayes/controle_vocab_compartilhado.txt"
+    if existe(p):
+        blocos = ler_blocos(p)
+        orig = next(b for b in blocos if b["titulo"].startswith("ORIGINAL"))
+        ctrl = next(b for b in blocos if b["titulo"].startswith("CONTROLE"))
+        fig, ax = plt.subplots(figsize=(9, 4.2))
+        barras(ax, ["Geral"] + [CURTO[f] for f in FONTES],
+               {f"Vocabulário livre": ([orig["acc"]] + [orig["fontes"][f] for f in FONTES], AZUL),
+                f"Só termos em ≥2 fontes": ([ctrl["acc"]] + [ctrl["fontes"][f] for f in FONTES], LARANJA)})
+        legenda_topo(ax)
+        rotulos(ax, y="Acerto (validação)")
+        titulo(ax, "Vocabulário restrito a termos compartilhados — todas as fontes no treino")
+        salvar(fig, "vocab_compartilhado", "controle")
+    p = RES / "tfidf_naive_bayes/ablacao_leave_one_source_out_vocab_compartilhado.txt"
+    if existe(p):
+        blocos = ler_blocos(p)
+        livre, restrito = [], []
+        for f in FONTES:
+            bl = next((b for b in blocos if b["titulo"].startswith(f"SEM '{f}'") and "LIVRE" in b["titulo"]), None)
+            br = next((b for b in blocos if b["titulo"].startswith(f"SEM '{f}'") and "restrito" in b["titulo"]), None)
+            livre.append(bl["fontes"][f] if bl else np.nan)
+            restrito.append(br["fontes"][f] if br else np.nan)
+        fig, ax = plt.subplots(figsize=(8, 4))
+        barras(ax, [CURTO[f] for f in FONTES], {"Vocabulário livre": (livre, AZUL), "Só termos em ≥2 fontes": (restrito, LARANJA)})
+        legenda_topo(ax)
+        rotulos(ax, "Fonte excluída do treino", "Acerto na fonte excluída")
+        titulo(ax, "Leave-one-source-out: vocabulário livre vs. compartilhado")
+        salvar(fig, "vocab_compartilhado", "loso")
+    INDICE["vocab_compartilhado"] = "Controle com vocabulário só de termos presentes em ≥2 fontes (geral e leave-one-source-out)."
+
+
+def ordem_palavras_embaralhada():
+    p = RES / "tfidf_naive_bayes/controle_ordem_palavras_embaralhada.txt"
+    if not existe(p):
+        return
+    blocos = ler_blocos(p)
+    orig = next(b for b in blocos if b["titulo"].startswith("ORIGINAL"))
+    emb = next(b for b in blocos if b["titulo"].startswith("EMBARALHADO"))
+    fig, ax = plt.subplots(figsize=(9, 4.2))
+    barras(ax, ["Geral"] + [CURTO[f] for f in FONTES],
+           {"Ordem original": ([orig["acc"]] + [orig["fontes"][f] for f in FONTES], AZUL),
+            "Ordem embaralhada": ([emb["acc"]] + [emb["fontes"][f] for f in FONTES], LARANJA)})
+    legenda_topo(ax)
+    rotulos(ax, y="Acerto (validação)")
+    titulo(ax, "Ordem das palavras embaralhada — TF-IDF + Naive Bayes")
+    salvar(fig, "ordem_palavras_embaralhada", "acerto_por_fonte")
+    INDICE["ordem_palavras_embaralhada"] = "Controle: mesmo texto com as palavras embaralhadas (o sinal vem de quais palavras, não da ordem)."
+
+
+def _idade_real(p: Path, pasta: str, nome: str):
+    sub = ler_subblocos(p)
+    if len(sub) < 2:
+        print(f"  ⚠️  formato inesperado em {p}")
+        return
+    metricas = ["Acurácia", "F1 macro", "Recall menor", "Recall maior", "ROC-AUC"]
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    barras(ax, metricas, {"Treino na distribuição natural": ([sub[0][1].get(m, np.nan) for m in metricas], AZUL),
+                          "Treino balanceado": ([sub[1][1].get(m, np.nan) for m in metricas], LARANJA)})
+    ax.axhline(0.5, color=TEXTO2, linestyle=":", linewidth=1)
+    legenda_topo(ax)
+    rotulos(ax, y="Métrica (validação)")
+    titulo(ax, f"{nome}: idade real dentro de uma única fonte")
+    salvar(fig, pasta, "metricas")
+
+
+def idade_real_dentro_da_fonte():
+    p = RES / "tfidf_naive_bayes/experimento_b2w_idade_real.txt"
+    if existe(p):
+        _idade_real(p, "b2w_idade_real", "B2W-Reviews")
+        INDICE["b2w_idade_real"] = "Só B2W-Reviews (idade real, mesmo gênero textual): natural vs. balanceado. Linha pontilhada = acaso (0,5) para F1/AUC."
+    p = RES / "tfidf_naive_bayes/experimento_dg_idade_real.txt"
+    if existe(p):
+        _idade_real(p, "dg_idade_real", "Discurso & Gramática")
+        INDICE["dg_idade_real"] = "Só Discurso & Gramática (idade real, mesmo gênero textual): natural vs. balanceado."
+
+
+def fala_informal():
+    p = RES / "tfidf_naive_bayes/experimento_fala_informal.txt"
+    if not existe(p):
+        return
+    blocos = [b for b in ler_blocos(p) if b["fontes"]]
+    nomes = {0: "Só C-ORAL\n(desbalanceado)", 1: "Só C-ORAL\n(balanceado)", 2: "CHILDES + C-ORAL"}
+    cats = [nomes.get(i, b["titulo"][:25]) for i, b in enumerate(blocos)]
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    barras(ax, cats, {"CHILDES-PT": ([b["fontes"].get("CHILDES-PT", np.nan) for b in blocos], AZUL),
+                      "C-ORAL-BRASIL": ([b["fontes"].get("C-ORAL-BRASIL", np.nan) for b in blocos], LARANJA)})
+    ax.axhline(0.5, color=TEXTO2, linestyle=":", linewidth=1)
+    legenda_topo(ax)
+    rotulos(ax, "Com o que o modelo foi treinado", "Acerto na fonte (validação)")
+    titulo(ax, "Só fala espontânea: CHILDES-PT (crianças) vs. C-ORAL-BRASIL (adultos)")
+    salvar(fig, "fala_informal", "acerto_por_cenario")
+    INDICE["fala_informal"] = "Isolamento de modalidade (só fala): generaliza de fala adulta para fala infantil?"
+
+
+def peso_b2w_menor():
+    p = RES / "tfidf_naive_bayes/teste_peso_b2w_menor.txt"
+    if not existe(p):
+        return
+    blocos = [b for b in ler_blocos(p) if b["titulo"].startswith("Peso")]
+    pesos = [int(re.match(r"Peso (\d+)x", b["titulo"]).group(1)) for b in blocos]
+    fig, ax = plt.subplots(figsize=(7, 4))
+    for chave, nome, cor in [(None, "Acurácia geral", AZUL), ("B2W menor", "Recall B2W menor", LARANJA),
+                             ("B2W maior", "Recall B2W maior", AQUA)]:
+        ys = [b["acc"] if chave is None else b["extras"].get(chave, np.nan) for b in blocos]
+        ax.plot(pesos, ys, color=cor, linewidth=2, marker="o", markersize=6, label=nome)
+    ax.set_xscale("log")
+    ax.set_xticks(pesos, [f"{w}x" for w in pesos])
+    ax.set_ylim(0, 1.05)
+    estilo(ax, grade_x=True)
+    legenda(ax, loc="center right")
+    rotulos(ax, "Peso dado aos menores reais do B2W no treino", "Métrica (validação)")
+    titulo(ax, "Mais peso aos menores reais do B2W")
+    salvar(fig, "peso_b2w_menor", "metricas_por_peso")
+    INDICE["peso_b2w_menor"] = "Sample weight maior para os poucos menores reais do B2W: troca erro por erro?"
+
+
+def stopwords():
+    p = RES / "tfidf_stopwords/stopwords.csv"
+    if not existe(p):
+        return
+    df = pd.read_csv(p)
+    nomes = {"original": "Original", "sem_stopwords": "Sem stopwords",
+             "sem_stop_maxdf": "Sem stopwords\n+ sem frequentes", "so_stopwords": "Só stopwords"}
+    variantes = [v for v in nomes if v in set(df["variante"])]
+    algos = list(dict.fromkeys(df["algoritmo"]))
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.5), sharey=True)
+    for ax, (col, tit) in zip(axes, [("f1_val", "F1 macro (todas as fontes no treino)"),
+                                     ("loso_media", "Acerto na fonte excluída (LOSO, média)")]):
+        series = {a: ([df[(df["variante"] == v) & (df["algoritmo"] == a)][col].iloc[0] for v in variantes],
+                      COR_ALGORITMO[a]) for a in algos}
+        barras(ax, [nomes[v] for v in variantes], series)
+        titulo(ax, tit)
+    rotulos(axes[0], y="Métrica (validação)")
+    axes[0].legend(frameon=False, fontsize=8, labelcolor=TEXTO, loc="upper center", ncols=4)
+    salvar(fig, "stopwords", "f1_e_loso")
+
+    fig, ax = plt.subplots(figsize=(9, 3.6))
+    d = df[df["algoritmo"] == "Naive Bayes"].set_index("variante").reindex(variantes)
+    heatmap(ax, d[[f"loso_{f}" for f in FONTES]].values, [nomes[v].replace("\n", " ") for v in variantes],
+            [CURTO[f] for f in FONTES])
+    rotulos(ax, "Fonte excluída do treino (e avaliada)")
+    titulo(ax, "Naive Bayes — acerto na fonte excluída por variante")
+    salvar(fig, "stopwords", "loso_por_fonte_nb")
+    INDICE["stopwords"] = ("Remoção de stopwords (NLTK ∪ spaCy) antes do TF-IDF: original, sem stopwords, sem "
+                           "stopwords + sem termos frequentes, e só stopwords. F1 e LOSO por algoritmo.")
+
+
+def transformers():
+    states = sorted(Path("outputs/checkpoints").glob("*/checkpoint-*/trainer_state.json"))
+    if not states:
+        print("  ⚠️  pulando transformer: nenhum trainer_state.json em outputs/checkpoints/")
+        return
+    ultimo = {}  # um por run: o checkpoint de maior passo
+    for s in states:
+        run = s.parent.parent.name
+        passo = int(s.parent.name.split("-")[-1])
+        if run not in ultimo or passo > ultimo[run][0]:
+            ultimo[run] = (passo, s)
+    for run, (_, s) in ultimo.items():
+        hist = json.loads(s.read_text())["log_history"]
+        tr = [(h["step"], h["loss"]) for h in hist if "loss" in h]
+        ev = [(h["step"], h["eval_loss"], h.get("eval_accuracy"), h.get("eval_f1_macro")) for h in hist if "eval_loss" in h]
+        pasta = f"transformer_{run}"
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.2))
+        if tr:
+            ax1.plot(*zip(*tr), color=AZUL, linewidth=2, marker="o", markersize=5, label="Loss de treino")
+        if ev:
+            ax1.plot([e[0] for e in ev], [e[1] for e in ev], color=LARANJA, linewidth=2, marker="o", markersize=7, label="Loss de validação")
+            ax2.plot([e[0] for e in ev], [e[2] for e in ev], color=AZUL, linewidth=2, marker="s", markersize=10, label="Acurácia")
+            ax2.plot([e[0] for e in ev], [e[3] for e in ev], color=LARANJA, linewidth=2, marker="o", markersize=7, label="F1 macro")
+            for e in ev:
+                ax2.annotate(f"{e[3]:.3f}", (e[0], e[3]), xytext=(0, -14), textcoords="offset points", ha="center", fontsize=8, color=TEXTO2)
+        for ax in (ax1, ax2):
+            estilo(ax, grade_x=True)
+            rotulos(ax, "Passo de treino")
+            legenda(ax, loc="best")
+        ax2.set_ylim(0.5, 1.0)
+        rotulos(ax1, y="Loss (entropia cruzada)")
+        rotulos(ax2, y="Métrica (validação)")
+        aviso = " — smoke test, poucos pontos" if "smoke" in run else ""
+        titulo(ax1, f"{run}: loss{aviso}")
+        titulo(ax2, "Validação ao fim de cada época")
+        salvar(fig, pasta, "loss_e_metricas")
+        INDICE[pasta] = (f"Transformer ({run}): loss de treino por passo, loss e métricas de validação por época "
+                         f"(lido de {s.parent}).")
+
+
+# ============================== dataset ==============================
+
+COR_CLASSE = {"menor": LARANJA, "maior": AZUL, "misto": "#a3a29c"}
+DIVERGENTE = LinearSegmentedColormap.from_list(
+    "div_azul_vermelho", ["#0d366b", "#2a78d6", "#9ec5f4", "#f0efec", "#f4b3b2", "#e34948", "#8a1c1c"])
+
+
+def _classe_da_fonte(df) -> dict:
+    """menor / maior / misto (nenhuma classe com >= 90% da fonte)."""
+    frac = df.groupby("source")["underage"].mean()
+    return {f: "menor" if v >= 0.9 else "maior" if v <= 0.1 else "misto" for f, v in frac.items()}
+
+
+def _barras_correlacao(ax, d: pd.DataFrame, n=12):
+    top = d.head(n).iloc[::-1]
+    cores = ["#e34948" if v > 0 else AZUL for v in top["pearson_r"]]
+    ax.barh(top["atributo"], top["pearson_r"], color=cores, height=0.7)
+    ax.axvline(0, color=TEXTO2, linewidth=0.8)
+    for y, v in enumerate(top["pearson_r"]):
+        ax.text(v + (0.01 if v >= 0 else -0.01), y, f"{v:+.2f}", va="center", ha="left" if v >= 0 else "right",
+                fontsize=7, color=TEXTO2)
+    lim = top["pearson_r"].abs().max() * 1.25  # folga p/ os rótulos de valor
+    ax.set_xlim(-lim, lim)
+    estilo(ax, grade_y=False, grade_x=True)
+    ax.tick_params(axis="y", labelsize=8)
+
+
+def dataset():
+    p = Path("data/final/textage_pt_prepared.parquet")
+    if not existe(p):
+        return
+    df = pd.read_parquet(p)
+    df["classe"] = np.where(df["underage"], "menor", "maior")
+    classe_fonte = _classe_da_fonte(df)
+    ordem = df["source"].value_counts().index.tolist()  # maior -> menor
+    pasta = "dataset"
+    for velho in (PLOTS / pasta).glob("*.png"):
+        velho.unlink()
+
+    # 01 — textos por fonte e classe
+    cont = df.groupby(["source", "classe"]).size().unstack(fill_value=0).reindex(ordem[::-1])
+    fig, ax = plt.subplots(figsize=(9, 4))
+    esq = np.zeros(len(cont))
+    for c in ["maior", "menor"]:
+        ax.barh(cont.index, cont[c], left=esq, color=COR_CLASSE[c], height=0.65, label=f"{c.capitalize()} de idade",
+                edgecolor=SUPERFICIE, linewidth=2)
+        esq += cont[c].to_numpy()
+    for y, t in enumerate(esq):
+        ax.text(t + esq.max() * 0.01, y, f"{int(t):,}".replace(",", "."), va="center", fontsize=8, color=TEXTO2)
+    estilo(ax, grade_y=False, grade_x=True)
+    ax.set_xlim(0, esq.max() * 1.12)
+    n_menor = int(df["underage"].sum())
+    titulo(ax, f"Textos por fonte e classe — {len(df):,} no total ".replace(",", ".")
+           + f"({n_menor / len(df):.1%} menor, {1 - n_menor / len(df):.1%} maior)".replace(".", ","))
+    rotulos(ax, "Nº de textos")
+    legenda(ax, loc="lower right")
+    salvar(fig, pasta, "01_textos_por_fonte_e_classe")
+
+    # 02 — comprimento
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.2), gridspec_kw={"width_ratios": [1.1, 1]})
+    bins = np.arange(0, 101, 2)
+    for c in ["maior", "menor"]:
+        ax1.hist(df.loc[df["classe"] == c, "n_words"].clip(upper=100), bins=bins, histtype="step", linewidth=2,
+                 color=COR_CLASSE[c], label=f"{c.capitalize()} de idade", density=True)
+    estilo(ax1)
+    rotulos(ax1, "Nº de palavras (textos > 100 contam em 100)", "Proporção dos textos")
+    titulo(ax1, "Comprimento por classe")
+    legenda(ax1, loc="upper right")
+    dados = [df.loc[df["source"] == f, "n_words"] for f in ordem[::-1]]
+    bp = ax2.boxplot(dados, vert=False, showfliers=False, patch_artist=True, widths=0.55,
+                     medianprops={"color": TEXTO, "linewidth": 1.5}, whiskerprops={"color": TEXTO2},
+                     capprops={"color": TEXTO2}, boxprops={"linewidth": 0})
+    for caixa, f in zip(bp["boxes"], ordem[::-1]):
+        caixa.set_facecolor(COR_CLASSE[classe_fonte[f]])
+    ax2.set_yticks(range(1, len(ordem) + 1), ordem[::-1])
+    estilo(ax2, grade_y=False, grade_x=True)
+    rotulos(ax2, "Nº de palavras (sem outliers)")
+    titulo(ax2, "Comprimento por fonte (cor = classe da fonte)")
+    salvar(fig, pasta, "02_comprimento")
+
+    # 03 — idades
+    d = df.assign(age=pd.to_numeric(df["age"], errors="coerce")).dropna(subset=["age"])
+    d = d[d["age"] <= 80]
+    fontes_idade = ", ".join(sorted(d["source"].unique()))
+    fig, ax = plt.subplots(figsize=(11, 4))
+    for c in ["menor", "maior"]:
+        v = d.loc[d["classe"] == c, "age"]
+        ax.hist(v, bins=np.arange(0.5, 81.5, 1), color=COR_CLASSE[c], label=f"{c.capitalize()} de idade",
+                edgecolor=SUPERFICIE, linewidth=0.5)
+    ax.axvline(17.5, color=TEXTO2, linestyle=":", linewidth=1)
+    ax.text(18, ax.get_ylim()[1] * 0.95, " 18 anos", color=TEXTO2, fontsize=8, va="top")
+    ax.set_xticks(range(0, 81, 5))
+    estilo(ax)
+    rotulos(ax, "Idade (anos; > 80 omitido)", "Nº de textos")
+    titulo(ax, f"Distribuição de idade — só fontes com idade anotada ({fontes_idade})")
+    legenda(ax, loc="upper right")
+    salvar(fig, pasta, "03_idades")
+
+    # 04 — palavras mais características de cada classe (log-odds, suavizado)
+    from sklearn.feature_extraction.text import CountVectorizer
+    amostra = df.groupby("classe", group_keys=False).sample(n=min(20_000, df["classe"].value_counts().min()),
+                                                           random_state=42)
+    cv = CountVectorizer(min_df=20)
+    X = cv.fit_transform(amostra["text"].astype(str).str.lower())
+    vocab = cv.get_feature_names_out()
+    y = (amostra["classe"] == "menor").to_numpy()
+    cm, cM = np.asarray(X[y].sum(axis=0)).ravel() + 1, np.asarray(X[~y].sum(axis=0)).ravel() + 1
+    lo = np.log(cm / cm.sum()) - np.log(cM / cM.sum())
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5))
+    for ax, (c, idx) in zip(axes, [("menor", np.argsort(-lo)[:15]), ("maior", np.argsort(lo)[:15])]):
+        vals = np.abs(lo[idx])[::-1]
+        ax.barh(vocab[idx][::-1], vals, color=COR_CLASSE[c], height=0.7)
+        estilo(ax, grade_y=False, grade_x=True)
+        rotulos(ax, "Log-odds (quantas vezes mais comum, em log)")
+        titulo(ax, f"Mais características de '{c} de idade'")
+    fig.suptitle("Palavras que mais distinguem as classes (amostra de 20 mil textos por classe)",
+                 x=0.01, ha="left", color=TEXTO, fontsize=12)
+    salvar(fig, pasta, "04_palavras_caracteristicas")
+
+    # 05 e 06 — atributos por classe e por fonte
+    destaque = ["type_token_ratio", "avg_sentence_length", "uppercase_ratio",
+                "first_person_ratio", "laughter_marker", "avg_syllables_per_word"]
+    medias_c = df.groupby("classe")[destaque].mean()
+    fig, axes = plt.subplots(2, 3, figsize=(11, 6))
+    for ax, a in zip(axes.flat, destaque):
+        vals = [medias_c.loc["menor", a], medias_c.loc["maior", a]]
+        ax.bar(["Menor", "Maior"], vals, color=[COR_CLASSE["menor"], COR_CLASSE["maior"]], width=0.6)
+        for x, v in enumerate(vals):
+            ax.text(x, v, f"{v:.3g}", ha="center", va="bottom", fontsize=8, color=TEXTO2)
+        ax.set_ylim(0, max(vals) * 1.18)
+        estilo(ax)
+        titulo(ax, a)
+    fig.suptitle("Atributos linguísticos — média por classe", x=0.01, ha="left", color=TEXTO, fontsize=12)
+    salvar(fig, pasta, "05_atributos_por_classe")
+
+    medias_f = df.groupby("source")[destaque].mean().reindex(ordem)
+    curtos = [CURTO.get(f, f) for f in ordem]
+    fig, axes = plt.subplots(2, 3, figsize=(13, 6.5))
+    for ax, a in zip(axes.flat, destaque):
+        vals = medias_f[a].to_numpy()
+        ax.bar(curtos, vals, color=[COR_CLASSE[classe_fonte[f]] for f in ordem], width=0.7)
+        ax.set_ylim(0, vals.max() * 1.1)
+        estilo(ax)
+        ax.tick_params(axis="x", labelsize=7, rotation=30)
+        titulo(ax, a)
+    from matplotlib.patches import Patch
+    fig.legend(handles=[Patch(color=COR_CLASSE[c], label=r) for c, r in
+                        [("menor", "Fonte de menores"), ("maior", "Fonte de maiores"), ("misto", "Fonte mista")]],
+               loc="upper right", ncols=3, frameon=False, fontsize=9)
+    fig.suptitle("Atributos linguísticos — média por fonte", x=0.01, ha="left", color=TEXTO, fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    salvar(fig, pasta, "06_atributos_por_fonte")
+
+    # 07 — correlação com idade real dentro de cada fonte
+    csvs = [(f, RES / f"dataset/correlacao_idade_{slug}.csv") for f, slug in
+            [("CHILDES-PT", "childes_pt"), ("B2W-Reviews", "b2w_reviews"), ("Discurso & Gramática", "discurso_gramatica")]]
+    csvs = [(f, c) for f, c in csvs if c.exists()]
+    if csvs:
+        fig, axes = plt.subplots(1, len(csvs), figsize=(5 * len(csvs), 5), sharex=True)
+        for ax, (f, c) in zip(np.atleast_1d(axes), csvs):
+            _barras_correlacao(ax, pd.read_csv(c))
+            ax.set_xlim(-0.6, 0.6)
+            titulo(ax, f)
+            rotulos(ax, "r de Pearson com a idade")
+        fig.suptitle("Correlação atributo × idade real, dentro de cada fonte (vermelho = sobe com a idade)",
+                     x=0.01, ha="left", color=TEXTO, fontsize=12)
+        salvar(fig, pasta, "07_correlacao_idade_por_fonte")
+
+    # 08 — matriz de correlação entre atributos (só triângulo inferior)
+    c = RES / "dataset/matriz_correlacao_atributos.csv"
+    if c.exists():
+        m = pd.read_csv(c, index_col=0)
+        mask = np.triu(np.ones_like(m, dtype=bool))
+        fig, ax = plt.subplots(figsize=(11, 9.5))
+        im = ax.imshow(np.ma.array(m.values, mask=mask), cmap=DIVERGENTE, vmin=-1, vmax=1)
+        ax.set_xticks(range(len(m)), m.columns, rotation=90, fontsize=7)
+        ax.set_yticks(range(len(m)), m.index, fontsize=7)
+        ax.tick_params(colors=TEXTO2, length=0)
+        for s_ in ax.spines.values():
+            s_.set_visible(False)
+        cb = fig.colorbar(im, ax=ax, shrink=0.6)
+        cb.outline.set_visible(False)
+        cb.ax.tick_params(colors=TEXTO2, labelsize=8)
+        titulo(ax, "Correlação entre atributos (|r| alto = redundantes)")
+        salvar(fig, pasta, "08_matriz_correlacao_atributos")
+
+    # 09 — correlação com a classe no dataset inteiro
+    c = RES / "dataset/correlacao_classe_underage.csv"
+    if c.exists():
+        fig, ax = plt.subplots(figsize=(7, 5))
+        _barras_correlacao(ax, pd.read_csv(c), n=15)
+        titulo(ax, "Correlação atributo × classe (vermelho = mais em menores)")
+        rotulos(ax, "r (point-biserial) com menor = 1")
+        salvar(fig, pasta, "09_correlacao_classe")
+
+    INDICE["dataset"] = ("Exploração do dataset: fontes e classes, comprimento, idades, palavras características, "
+                         "atributos por classe/fonte e correlações. Cor laranja = menor, azul = maior, cinza = fonte mista.")
+
+
+def escrever_indice():
+    linhas = ["# Gráficos — TextAge-PT", "",
+              "Gerado por `scripts/gerar_graficos.py`. Uma pasta por experimento.", ""]
+    for pasta in sorted(INDICE):
+        if (PLOTS / pasta).exists():
+            arquivos = ", ".join(sorted(f.name for f in (PLOTS / pasta).glob("*.png")))
+            linhas += [f"## {pasta}/", INDICE[pasta], f"Arquivos: {arquivos}", ""]
+    (PLOTS / "LEIAME.md").write_text("\n".join(linhas), encoding="utf-8")
+    print(f"  📄 {PLOTS / 'LEIAME.md'}")
+
+
+def main():
+    plt.rcParams.update({"font.size": 9, "axes.titlesize": 11})
+    for f in [dataset, baseline_tfidf_nb, loso_tfidf_nb, loso_atributos_rf, atributos_classificadores,
+              comparacao_algoritmos_tfidf, curvas_aprendizado, varredura_max_features, remover_termos_de_fonte,
+              vocab_compartilhado, ordem_palavras_embaralhada, idade_real_dentro_da_fonte, fala_informal,
+              peso_b2w_menor, stopwords, transformers]:
+        print(f"▶ {f.__name__}")
+        f()
+    escrever_indice()
+
+
+if __name__ == "__main__":
+    main()
