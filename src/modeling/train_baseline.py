@@ -14,7 +14,7 @@ Uso:
 
 Lê: data/final/textage_pt_{train,val,test}.csv (gerados por
     src/modeling/split_data.py, já com o filtro de tokens min=3/max=100)
-Gera: outputs/results/baseline_relatorio.txt
+Gera: outputs/results/tfidf_naive_bayes/baseline_relatorio.txt
 """
 
 import time
@@ -97,7 +97,7 @@ def main():
     avaliar("VALIDAÇÃO", clf, X_val, y_val, report_lines)
     avaliar("TESTE", clf, X_test, y_test, report_lines)
 
-    out_path = Path("outputs/results/baseline_relatorio.txt")
+    out_path = Path("outputs/results/tfidf_naive_bayes/baseline_relatorio.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(report_lines), encoding="utf-8")
     print(f"\n💾 Relatório salvo em '{out_path}'")

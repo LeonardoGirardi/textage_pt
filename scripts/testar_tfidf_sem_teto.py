@@ -15,7 +15,7 @@ Uso:
     python scripts/testar_tfidf_sem_teto.py
 
 Lê: data/final/textage_pt_{train,val,test}.csv
-Gera: outputs/results/comparacao_tfidf_teto.txt
+Gera: outputs/results/tfidf_naive_bayes/comparacao_tfidf_teto.txt
 """
 
 import time
@@ -107,7 +107,7 @@ def main():
         ngram_range, report_lines,
     )
 
-    out_path = Path("outputs/results/comparacao_tfidf_teto.txt")
+    out_path = Path("outputs/results/tfidf_naive_bayes/comparacao_tfidf_teto.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(report_lines), encoding="utf-8")
     print(f"\n💾 Relatório salvo em '{out_path}'")

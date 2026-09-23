@@ -13,7 +13,7 @@ momento.
 Uso:
     python scripts/amostra_para_orientador.py
 
-Gera: outputs/results/amostra_orientador_500_por_classe.csv (1000 linhas,
+Gera: outputs/results/dataset/amostra_orientador_500_por_classe.csv (1000 linhas,
 500 "menor" + 500 "maior", embaralhadas juntas)
 """
 
@@ -50,7 +50,7 @@ def main():
     cols = ["text", "underage", "source", "age", "language"]
     cols = [c for c in cols if c in amostra_final.columns]
 
-    out_path = Path("outputs/results/amostra_orientador_500_por_classe.csv")
+    out_path = Path("outputs/results/dataset/amostra_orientador_500_por_classe.csv")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     amostra_final[cols].to_csv(out_path, index=False)
     print(f"\n💾 {out_path} ({len(amostra_final):,} linhas)")

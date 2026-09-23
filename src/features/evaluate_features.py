@@ -34,7 +34,8 @@ Pré-requisito: rodar antes src/exploration/build_and_explore.py, que gera
 data/final/textage_pt_prepared.parquet (dataset limpo + group_id + todos os
 atributos de src/features/extract_features.py).
 
-Saídas em outputs/results/:
+Saídas em outputs/results/dataset/ (diagnóstico do dataset, não depende de
+qual classificador é treinado em cima):
   - correlacao_idade_childes_pt.csv
   - correlacao_idade_b2w_reviews.csv
   - matriz_correlacao_atributos.csv
@@ -98,7 +99,7 @@ def _prep_numeric(df: pd.DataFrame, cols: list) -> pd.DataFrame:
 def correlacao_com_idade(
     df: pd.DataFrame,
     plots_dir: str = "outputs/plots",
-    results_dir: str = "outputs/results",
+    results_dir: str = "outputs/results/dataset",
 ) -> dict:
     """
     Para cada fonte com idade individualmente variável, correlaciona
@@ -166,7 +167,7 @@ def correlacao_com_idade(
 def matriz_redundancia(
     df: pd.DataFrame,
     plots_dir: str = "outputs/plots",
-    results_dir: str = "outputs/results",
+    results_dir: str = "outputs/results/dataset",
     threshold: float = _REDUNDANCY_THRESHOLD,
 ) -> pd.DataFrame:
     """
@@ -225,7 +226,7 @@ def matriz_redundancia(
 def correlacao_com_classe(
     df: pd.DataFrame,
     plots_dir: str = "outputs/plots",
-    results_dir: str = "outputs/results",
+    results_dir: str = "outputs/results/dataset",
 ) -> pd.DataFrame:
     """
     Correlaciona cada atributo diretamente com a classe binária (underage),

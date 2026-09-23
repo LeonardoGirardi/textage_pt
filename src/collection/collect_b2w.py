@@ -20,7 +20,7 @@ foi corrigido porque é a única fonte do projeto com idade individual
 real tanto para menores quanto para maiores dentro do MESMO gênero
 textual (review de produto) — as outras três fontes têm gênero
 confundido com classe por construção (ver leave-one-source-out em
-outputs/results/). Manter esses casos permite, pela primeira vez, testar
+outputs/results/tfidf_naive_bayes/). Manter esses casos permite, pela primeira vez, testar
 sinal de idade sem esse confundimento (ver
 scripts/experimento_b2w_idade_real.py).
 

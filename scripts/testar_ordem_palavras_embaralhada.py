@@ -34,7 +34,7 @@ Uso:
     python scripts/testar_ordem_palavras_embaralhada.py
 
 Lê: data/final/textage_pt_{train,val}.csv
-Gera: outputs/results/controle_ordem_palavras_embaralhada.txt
+Gera: outputs/results/tfidf_naive_bayes/controle_ordem_palavras_embaralhada.txt
 """
 
 import time
@@ -174,7 +174,7 @@ def main():
     print("\n".join(interpretacao))
     report_lines.extend(interpretacao)
 
-    out_path = Path("outputs/results/controle_ordem_palavras_embaralhada.txt")
+    out_path = Path("outputs/results/tfidf_naive_bayes/controle_ordem_palavras_embaralhada.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(report_lines), encoding="utf-8")
     print(f"\n💾 Relatório salvo em '{out_path}'")

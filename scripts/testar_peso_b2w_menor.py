@@ -25,7 +25,7 @@ Uso:
     python scripts/testar_peso_b2w_menor.py
 
 Lê: data/final/textage_pt_{train,val}.csv
-Gera: outputs/results/teste_peso_b2w_menor.txt
+Gera: outputs/results/tfidf_naive_bayes/teste_peso_b2w_menor.txt
 """
 
 import time
@@ -164,7 +164,7 @@ def main():
     print("\n".join(interpretacao))
     report_lines.extend(interpretacao)
 
-    out_path = Path("outputs/results/teste_peso_b2w_menor.txt")
+    out_path = Path("outputs/results/tfidf_naive_bayes/teste_peso_b2w_menor.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(report_lines), encoding="utf-8")
     print(f"\n💾 Relatório salvo em '{out_path}'")

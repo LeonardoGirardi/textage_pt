@@ -523,7 +523,7 @@ if __name__ == "__main__":
     # Persiste o relatório de limpeza — antes só ia pro console e se perdia
     # a cada rerun (build_tabela_atributos.py, por exemplo, tinha os números
     # fixos de uma execução específica porque não havia de onde lê-los).
-    report_path = Path("outputs/results/relatorio_limpeza.json")
+    report_path = Path("outputs/results/dataset/relatorio_limpeza.json")
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(clean_report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"💾 Relatório de limpeza salvo em '{report_path}'")
@@ -542,7 +542,7 @@ if __name__ == "__main__":
     # auditoria manual (langdetect é pouco confiável em textos muito curtos
     # — vale checar se não está descartando português legítimo por engano).
     if not discarded_lang.empty:
-        diag_dir = Path("outputs/results")
+        diag_dir = Path("outputs/results/dataset")
         diag_dir.mkdir(parents=True, exist_ok=True)
         # Loop manual em vez de groupby().apply(): mais robusto entre versões
         # do pandas (apply() com group_keys mudou de comportamento em relação

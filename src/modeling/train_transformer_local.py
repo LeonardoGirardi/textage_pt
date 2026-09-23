@@ -23,7 +23,7 @@ Uso:
     python src/modeling/train_transformer_local.py
 
 Lê: data/final/textage_pt_{train,val,test}.csv (rodar da raiz do projeto)
-Gera: outputs/results/transformer_<modelo>_relatorio.txt
+Gera: outputs/results/transformer_<modelo>/relatorio[_smoke].txt
 """
 
 import time
@@ -175,7 +175,9 @@ def main():
     report_text = "\n".join(report)
     print(report_text)
 
-    out_path = Path(f"outputs/results/transformer_{run_name}_relatorio.txt")
+    # Uma pasta por modelo (não por run) — smoke test e treino completo do
+    # mesmo modelo ficam juntos, diferenciados só pelo sufixo do arquivo.
+    out_path = Path(f"outputs/results/transformer_{model_slug}/relatorio{'_smoke' if SMOKE_TEST else ''}.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(report_text, encoding="utf-8")
     print(f"\n💾 Salvo em '{out_path}'")

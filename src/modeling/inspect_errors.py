@@ -15,7 +15,7 @@ Uso:
     python src/modeling/inspect_errors.py
 
 Lê: data/final/textage_pt_{train,val}.csv
-Gera: outputs/results/erros_baseline_validacao.csv (todos os erros da
+Gera: outputs/results/tfidf_naive_bayes/erros_baseline_validacao.csv (todos os erros da
       validação, com texto, fonte, idade, classe prevista e confiança)
 """
 
@@ -105,7 +105,7 @@ def main():
 
     out_cols = ["text", "text_model", "source", "age", "underage", "previsto", "confianca"]
     out_cols = [c for c in out_cols if c in erros.columns]
-    out_path = Path("outputs/results/erros_baseline_validacao.csv")
+    out_path = Path("outputs/results/tfidf_naive_bayes/erros_baseline_validacao.csv")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     erros[out_cols].to_csv(out_path, index=False)
     print(f"\n💾 {out_path} ({len(erros):,} linhas — todos os erros, não só a amostra)")

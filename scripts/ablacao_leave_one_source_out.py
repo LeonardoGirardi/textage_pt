@@ -11,7 +11,7 @@ em padrão de escrita.
 Lógica: se o modelo aprendeu um sinal de IDADE que generaliza entre
 fontes, a recall na fonte excluída deve continuar razoável. Se ele
 aprendeu só o GÊNERO/ESTILO de cada fonte (hipótese que a inspeção de
-erros já sugeria — ver outputs/results/erros_baseline_validacao.csv),
+erros já sugeria — ver outputs/results/tfidf_naive_bayes/erros_baseline_validacao.csv),
 a recall na fonte excluída deve desabar, já que o modelo nunca viu esse
 estilo rotulado com essa classe.
 
@@ -37,7 +37,7 @@ Uso:
     python scripts/ablacao_leave_one_source_out.py
 
 Lê: data/final/textage_pt_{train,val}.csv
-Gera: outputs/results/ablacao_leave_one_source_out.txt
+Gera: outputs/results/tfidf_naive_bayes/ablacao_leave_one_source_out.txt
 """
 
 import time
@@ -222,7 +222,7 @@ def main():
     print("\n".join(interpretacao))
     report_lines.extend(interpretacao)
 
-    out_path = Path("outputs/results/ablacao_leave_one_source_out.txt")
+    out_path = Path("outputs/results/tfidf_naive_bayes/ablacao_leave_one_source_out.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(report_lines), encoding="utf-8")
     print(f"\n💾 Relatório salvo em '{out_path}'")

@@ -33,7 +33,7 @@ Uso:
     python scripts/experimento_b2w_idade_real.py
 
 Lê: data/final/textage_pt_{train,val}.csv
-Gera: outputs/results/experimento_b2w_idade_real.txt
+Gera: outputs/results/tfidf_naive_bayes/experimento_b2w_idade_real.txt
 """
 
 import time
@@ -184,7 +184,7 @@ def main():
     print("\n".join(interpretacao))
     report_lines.extend(interpretacao)
 
-    out_path = Path("outputs/results/experimento_b2w_idade_real.txt")
+    out_path = Path("outputs/results/tfidf_naive_bayes/experimento_b2w_idade_real.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(report_lines), encoding="utf-8")
     print(f"\n💾 Relatório salvo em '{out_path}'")

@@ -21,7 +21,7 @@ Uso:
     python scripts/testar_limiar_tokens.py
 
 Lê: data/final/textage_pt.csv (dataset público já limpo pela seção 6.3)
-Gera: outputs/results/contagem_tokens_modelo.csv (auditoria, com a
+Gera: outputs/results/dataset/contagem_tokens_modelo.csv (auditoria, com a
 contagem de tokens de cada linha)
 """
 
@@ -75,7 +75,7 @@ def main():
     df["n_tokens_modelo"] = n_tokens
     print(f"  ⏱️  {time.perf_counter() - t0:.1f}s")
 
-    out_path = Path("outputs/results/contagem_tokens_modelo.csv")
+    out_path = Path("outputs/results/dataset/contagem_tokens_modelo.csv")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     df[["text", "source", "underage", "n_tokens_modelo"]].to_csv(out_path, index=False)
     print(f"💾 {out_path} (auditoria, com a contagem por linha)")

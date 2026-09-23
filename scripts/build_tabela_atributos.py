@@ -7,13 +7,13 @@ organizado por abas — pedido do Leo pra manter tudo num lugar só.
 Lê os números direto dos artefatos do pipeline (nunca hardcoded), então
 basta rodar de novo depois de qualquer reprocessamento — sem precisar
 atualizar este script manualmente:
-  - data/final/textage_pt.csv               (visão geral, seção "Resumo")
-  - outputs/results/relatorio_limpeza.json   (seção "Limpeza" — gerado por
+  - data/final/textage_pt.csv                        (visão geral, seção "Resumo")
+  - outputs/results/dataset/relatorio_limpeza.json    (seção "Limpeza" — gerado por
     src/exploration/build_and_explore.py)
-  - data/final/textage_pt_splits.csv         (seção "Split")
-  - outputs/results/correlacao_idade_{childes_pt,b2w_reviews}.csv,
+  - data/final/textage_pt_splits.csv                  (seção "Split")
+  - outputs/results/dataset/correlacao_idade_{childes_pt,b2w_reviews}.csv,
     correlacao_classe_underage.csv,
-    atributos_redundantes.csv                (gerados por
+    atributos_redundantes.csv                         (gerados por
     src/features/evaluate_features.py)
 
 Categoria, fundamentação na literatura e observações de cada atributo
@@ -28,7 +28,7 @@ Uso:
     pip install openpyxl   # só se ainda não estiver instalado no venv
     python scripts/build_tabela_atributos.py
 
-Gera: outputs/results/tabela_metricas_dataset.xlsx
+Gera: outputs/results/dataset/tabela_metricas_dataset.xlsx
 """
 
 import datetime
@@ -55,7 +55,7 @@ WRAP = Alignment(wrap_text=True, vertical="top")
 CENTER = Alignment(horizontal="center", vertical="top", wrap_text=True)
 RIGHT = Alignment(horizontal="right", vertical="top")
 
-RESULTS_DIR = Path("outputs/results")
+RESULTS_DIR = Path("outputs/results/dataset")
 DATA_FINAL = Path("data/final")
 
 # Curadoria manual: categoria, fundamentação na literatura e observações de
@@ -420,7 +420,7 @@ def sheet_redundancia(wb, redundancia: pd.DataFrame):
     ws = wb.create_sheet("Redundância")
     ws["A1"] = "Pares de atributos redundantes (|r| >= 0,80, dataset inteiro)"
     ws["A1"].font = TITLE_FONT
-    ws["A2"] = "Fonte: src/features/evaluate_features.py, matriz de correlação — outputs/results/atributos_redundantes.csv"
+    ws["A2"] = "Fonte: src/features/evaluate_features.py, matriz de correlação — outputs/results/dataset/atributos_redundantes.csv"
     ws["A2"].font = NOTE_FONT
 
     headers = ["Atributo 1", "Atributo 2", "r Pearson"]
