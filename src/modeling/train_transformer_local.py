@@ -142,7 +142,7 @@ def main():
         load_best_model_at_end=True,
         metric_for_best_model="f1_macro",
         fp16=torch.cuda.is_available(),
-        logging_steps=50,
+        logging_steps=10,  # denso o bastante p/ curva de loss (scripts/gerar_graficos.py)
         report_to="none",
     )
 
