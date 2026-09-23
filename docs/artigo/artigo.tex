@@ -499,9 +499,14 @@ registros de língua:
   idades estão disponíveis em meses nas transcrições originais no formato
   CHAT e são convertidas para anos durante o processamento.
 
-  \item \textbf{Essay-BR:} Corpus de redações escolares do ensino
-  fundamental e médio escritas por alunos brasileiros \cite{zen:2021},
-  cujos autores são, por definição, menores de idade.
+  \item \textbf{Essay-BR:} Corpus de redações dissertativas no modelo do
+  ENEM, avaliadas por especialistas segundo as cinco competências do exame
+  \cite{marinho:2022}. As redações foram coletadas por \textit{web
+  scraping} dos bancos de redação públicos Vestibular UOL e Educação UOL, e
+  os autores do corpus as descrevem como escritas por alunos do ensino
+  médio \cite{marinho:2021}. O corpus não traz idade, série ou escola por
+  redação, de modo que a menoridade dos autores é presumida, e não
+  verificada.
 
   \item \textbf{Redações do 5º ano:} Corpus específico de textos
   produzidos por alunos do 5º ano do ensino fundamental, com idade modal
@@ -536,9 +541,13 @@ do projeto. O processo varia conforme a natureza da fonte:
   \item \textbf{CHILDES-PT:} leitura de arquivos no formato CHAT por meio
   da biblioteca \texttt{pylangacq}, com extração de \textit{utterances} e
   metadados de idade;
-  \item \textbf{Essay-BR e Redações do 5º ano:} leitura de arquivos
-  \texttt{.txt} e \texttt{.csv} obtidos dos repositórios originais, com
-  extração do texto e do nível escolar declarado;
+  \item \textbf{Essay-BR:} leitura do arquivo \texttt{.csv} da versão
+  estendida do corpus, obtido do repositório original, com extração e
+  segmentação do texto de cada redação (o corpus não informa o nível
+  escolar de cada autor);
+  \item \textbf{Redações do 5º ano:} leitura dos arquivos obtidos do
+  repositório original, com extração do texto; o nível escolar é o da
+  própria coleção (5º ano do ensino fundamental);
   \item \textbf{B2W-Reviews01:} leitura do arquivo CSV disponibilizado
   publicamente, com extração da coluna de ano de nascimento e do texto da
   avaliação;
@@ -604,9 +613,13 @@ anotação:
     \textit{utterances} e metadados de idade;
 
   \item \textbf{Essay-BR e Redações do 5º ano:} não há idade explícita do
-  autor; como ambas as fontes contêm textos produzidos por alunos do
-  ensino fundamental e médio, todos os autores são considerados menores
-  de idade, resultando na atribuição direta de \texttt{underage = True};
+  autor. As Redações do 5º ano são de alunos do 5º ano do ensino
+  fundamental; o Essay-BR é descrito por seus autores como composto por
+  redações de alunos do ensino médio. Em ambas, todos os autores são
+  considerados menores de idade (\texttt{underage = True}). No caso do
+  Essay-BR, esse rótulo é presumido: alunos do 3º ano do ensino médio
+  podem ter 18 anos, e o público dos bancos de redação de onde o corpus
+  foi coletado pode incluir candidatos adultos;
 
   \item \textbf{B2W-Reviews01:} a idade é calculada por linha a partir do
   ano de nascimento informado no cadastro da plataforma, subtraído do
