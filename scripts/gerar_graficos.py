@@ -22,6 +22,7 @@ Uso:
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -41,9 +42,18 @@ COR_ALGORITMO = {"Naive Bayes": AZUL, "Regressão Logística": LARANJA, "SVM lin
 SEQ_AZUL = LinearSegmentedColormap.from_list(
     "seq_azul", ["#f3f7fd", "#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"])
 
-FONTES = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano", "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática"]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import FONTES_V1, TODAS_FONTES  # noqa: E402
+
+FONTES = TODAS_FONTES  # 9 fontes do dataset v0.2.0; FONTES_V1 = as 6 da v0.1.0 (testes em memória sobre a v1)
 CURTO = {"CHILDES-PT": "CHILDES", "Essay-BR": "Essay-BR", "Redações do 5º ano": "Redações 5º",
-         "B2W-Reviews": "B2W", "C-ORAL-BRASIL": "C-ORAL", "Discurso & Gramática": "D&G"}
+         "B2W-Reviews": "B2W", "C-ORAL-BRASIL": "C-ORAL", "Discurso & Gramática": "D&G",
+         "Olimpíada": "Olimpíada", "SP2010": "SP2010", "PEUL-1980": "PEUL"}
+# cor fixa por fonte (paleta categórica na ordem de referência; Essay-BR em cinza, é a fonte "controle"
+# nos testes do Essay-BR e nunca aparece junto com as outras 8 nesses gráficos)
+COR_FONTE = {"B2W-Reviews": AZUL, "CHILDES-PT": LARANJA, "Discurso & Gramática": AQUA,
+             "Redações do 5º ano": AMARELO, "Olimpíada": "#e87ba4", "PEUL-1980": "#008300",
+             "C-ORAL-BRASIL": "#4a3aa7", "SP2010": "#e34948", "Essay-BR": "#8b8a86"}
 
 INDICE = {}  # pasta -> descrição, vira o LEIAME.md
 
@@ -444,8 +454,9 @@ def remover_termos_de_fonte():
             d = df[df["variante"] == v]
             for col, nome, cor in series:
                 ax.plot(d["pct_removido"], d[col], color=cor, linewidth=2, marker="o", markersize=6, label=nome)
-            ax.axhline(1 / 6, color=TEXTO2, linestyle=":", linewidth=1)
-            ax.text(25, 1 / 6 - 0.04, "acaso p/ prever a fonte (1/6)", color=TEXTO2, fontsize=8)
+            n_f = sum(c.startswith("loso_") and c != "loso_media" for c in df.columns)
+            ax.axhline(1 / n_f, color=TEXTO2, linestyle=":", linewidth=1)
+            ax.text(25, 1 / n_f - 0.04, f"acaso p/ prever a fonte (1/{n_f})", color=TEXTO2, fontsize=8)
             ax.set_ylim(0, 1)
             estilo(ax, grade_x=True)
             titulo(ax, f"{algo}: ranking {v}")
@@ -633,7 +644,7 @@ def sem_essay_br():
     algos = list(dict.fromkeys(df["algoritmo"]))
     fig, axes = plt.subplots(1, 2, figsize=(15, 4.8), sharey=True)
     for ax, (col, tit) in zip(axes, [("f1_val_sem_essay", "F1 macro (validação sem Essay-BR)"),
-                                     ("loso_media", "Acerto na fonte excluída (LOSO, média das outras 5)")]):
+                                     ("loso_media", "Acerto na fonte excluída (LOSO, média das outras fontes)")]):
         series = {a: ([df[(df["variante"] == v) & (df["algoritmo"] == a)][col].iloc[0] for v in variantes],
                       COR_ALGORITMO[a]) for a in algos}
         barras(ax, [nomes[v] for v in variantes], series)
@@ -650,7 +661,7 @@ def sem_essay_br():
                 [CURTO[f] for f in fontes])
         titulo(ax, f"{a}: acerto na fonte excluída")
     salvar(fig, "sem_essay_br", "loso_por_fonte")
-    INDICE["sem_essay_br"] = ("Efeito de tirar o Essay-BR (rótulo presumido) do treino no LOSO das outras 5 fontes, "
+    INDICE["sem_essay_br"] = ("Efeito de tirar o Essay-BR (rótulo presumido) do treino no LOSO das outras fontes, "
                               "com e sem rebalancear as classes.")
 
 
@@ -666,17 +677,23 @@ def reducao_essay_br():
         ax1.plot(d["n_essay"], d["loso_media"], color=COR_ALGORITMO[a], linewidth=2, marker="o", markersize=6, label=a)
     ax1.set_ylim(0, 1)
     estilo(ax1, grade_x=True)
-    rotulos(ax1, "Textos do Essay-BR mantidos no treino", "Acerto na fonte excluída (LOSO, média das outras 5)")
+    rotulos(ax1, "Textos do Essay-BR mantidos no treino", "Acerto na fonte excluída (LOSO, média das outras fontes)")
     titulo(ax1, "LOSO médio por quantidade de Essay-BR")
     legenda(ax1, loc="upper right")
 
-    cores_fonte = {"CHILDES-PT": LARANJA, "Redações do 5º ano": AMARELO, "B2W-Reviews": AZUL,
-                   "C-ORAL-BRASIL": "#4a3aa7", "Discurso & Gramática": AQUA}
+    cores_fonte = {f: COR_FONTE[f] for f in FONTES if f"loso_{f}" in df.columns}
     d = df[df["algoritmo"] == "SVM linear"].sort_values("n_essay")
     for f, cor in cores_fonte.items():
         ax2.plot(d["n_essay"], d[f"loso_{f}"], color=cor, linewidth=2, marker="o", markersize=5)
-        ax2.annotate(CURTO[f], (d["n_essay"].iloc[-1], d[f"loso_{f}"].iloc[-1]), xytext=(6, 0),
-                     textcoords="offset points", va="center", fontsize=8, color=TEXTO)
+    # rótulos no fim de cada linha, afastados verticalmente para não se sobreporem (mín. 0,04)
+    ys = sorted((d[f"loso_{f}"].iloc[-1], f) for f in cores_fonte)
+    pos = []
+    for y, _ in ys:
+        pos.append(max(y, pos[-1] + 0.04) if pos else y)
+    for (y, f), y_rot in zip(ys, pos):
+        ax2.annotate(CURTO[f], (d["n_essay"].iloc[-1], y), xytext=(d["n_essay"].iloc[-1] * 1.03, y_rot),
+                     textcoords="data", va="center", fontsize=8, color=TEXTO,
+                     arrowprops=dict(arrowstyle="-", color=GRADE, linewidth=0.8) if abs(y_rot - y) > 0.01 else None)
     ax2.set_xlim(right=d["n_essay"].max() * 1.18)
     estilo(ax2, grade_x=True)
     rotulos(ax2, "Textos do Essay-BR mantidos no treino")
@@ -938,7 +955,7 @@ def fontes_novas():
     df = pd.concat([pd.read_csv(p) for p in partes if p.exists()]).drop_duplicates(["variante", "algoritmo"])
     variantes = [v for v in NOMES_FONTES_NOVAS if v in set(df["variante"])]
     pasta = "fontes_novas"
-    cols = [f"loso_{f}" for f in FONTES] + ["loso_media_originais", "f1_val"]
+    cols = [f"loso_{f}" for f in FONTES_V1] + ["loso_media_originais", "f1_val"]
     ref = df[df["variante"] == "atual"].set_index("algoritmo")[cols]
 
     # 01 — ganho/perda por fonte original (média dos 4 algoritmos), heatmap divergente
@@ -950,7 +967,7 @@ def fontes_novas():
         for j in range(m.shape[1]):
             ax.text(j, i, (f"{m[i, j]:+.2f}" if abs(m[i, j]) >= 0.005 else "0.00").replace(".", ","), ha="center", va="center", fontsize=8,
                     color="#ffffff" if abs(m[i, j]) > 0.3 else TEXTO, fontweight="bold" if j >= 6 else "normal")
-    ax.set_xticks(range(len(cols)), [CURTO[f] for f in FONTES] + ["Média\nLOSO", "F1\nvalidação"])
+    ax.set_xticks(range(len(cols)), [CURTO[f] for f in FONTES_V1] + ["Média\nLOSO", "F1\nvalidação"])
     ax.set_yticks(range(len(variantes)), [NOMES_FONTES_NOVAS[v] for v in variantes])
     ax.axvline(5.5, color=SUPERFICIE, linewidth=4)
     ax.tick_params(colors=TEXTO2, labelsize=9, length=0)
@@ -975,10 +992,10 @@ def fontes_novas():
 
     # 03 — acerto absoluto por fonte excluída, incluindo as fontes novas (SVM linear)
     novas = ["Olimpíada", "PEUL-1980", "SP2010", "NURC-Recife", "MuPe"]
-    todas_cols = [f"loso_{f}" for f in FONTES + novas]
+    todas_cols = [f"loso_{f}" for f in FONTES_V1 + novas]
     fig, ax = plt.subplots(figsize=(12, 0.55 * len(ordem) + 1.8))
     heatmap(ax, svm.loc[ordem, todas_cols].values, ["Atual"] + [NOMES_FONTES_NOVAS[v] for v in variantes],
-            [CURTO[f] for f in FONTES] + novas)
+            [CURTO[f] for f in FONTES_V1] + novas)
     ax.axvline(5.5, color=SUPERFICIE, linewidth=4)
     titulo(ax, "SVM linear: acerto na fonte excluída do treino (em branco: fonte fora da variante)")
     salvar(fig, pasta, "03_loso_por_fonte_svm")

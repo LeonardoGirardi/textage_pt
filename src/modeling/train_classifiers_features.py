@@ -149,13 +149,17 @@ def main():
     report_lines.extend(imp_lines)
 
     melhor = "Regressão Logística" if f1_logreg_test >= f1_rf_test else "Random Forest"
+    # F1 do baseline lido do relatório dele (o último "F1 (macro)" é o do teste), em vez de fixo no código
+    ref = Path("outputs/results/tfidf_naive_bayes/baseline_relatorio.txt")
+    f1_ref = [l.split(":")[1].strip() for l in ref.read_text().splitlines() if l.startswith("F1 (macro)")] if ref.exists() else []
+    f1_ref = f1_ref[-1] if f1_ref else "(rode src/modeling/train_baseline.py)"
     resumo = [
         "\n\n=== RESUMO (F1 macro) ===",
         f"  Regressão Logística : val={f1_logreg_val:.4f}  test={f1_logreg_test:.4f}",
         f"  Random Forest       : val={f1_rf_val:.4f}  test={f1_rf_test:.4f}",
         f"\nMelhor no teste: {melhor}",
         "\nReferência (TF-IDF + Naive Bayes, outputs/results/tfidf_naive_bayes/baseline_relatorio.txt):",
-        "  F1 macro teste = 0.8883 — comparar aqui é OUTRO experimento (features",
+        f"  F1 macro teste = {f1_ref} — comparar aqui é OUTRO experimento (features",
         "  agregadas vs. vocabulário completo), não uma disputa direta: o que",
         "  importa não é só qual acerta mais, é qual generaliza entre fontes",
         "  (ver leave-one-source-out equivalente, se for rodado nesse modelo).",

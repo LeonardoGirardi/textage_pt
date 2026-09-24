@@ -34,6 +34,7 @@ Gera: outputs/results/tfidf_stopwords/stopwords.{txt,csv}
       (gráficos: scripts/gerar_graficos.py -> outputs/plots/stopwords/)
 """
 
+import sys
 import re
 import time
 from pathlib import Path
@@ -53,10 +54,8 @@ from sklearn.svm import LinearSVC
 SEED = 42
 MAX_DF = 0.05  # termo em mais de 5% dos textos de treino é cortado na variante sem_stop_maxdf
 STOPWORDS = {w.lower() for w in nltk_stopwords.words("portuguese")} | {w.lower() for w in SPACY_STOP_WORDS}
-TODAS_FONTES = [
-    "CHILDES-PT", "Essay-BR", "Redações do 5º ano",
-    "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática",
-]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import TODAS_FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
 ALGORITMOS = {
     "Naive Bayes": lambda: MultinomialNB(),
     "Regressão Logística": lambda: LogisticRegression(max_iter=2000),

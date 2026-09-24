@@ -48,10 +48,8 @@ from sklearn.metrics import accuracy_score, f1_score
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from testar_tfidf_vocab_compartilhado import construir_vocabulario_compartilhado  # noqa: E402
 
-FONTES_MENOR = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano"]
-FONTES_MAIOR = ["B2W-Reviews", "C-ORAL-BRASIL"]
-FONTE_MISTA = "Discurso & Gramática"
-TODAS_FONTES = FONTES_MENOR + FONTES_MAIOR + [FONTE_MISTA]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import TODAS_FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
 MIN_FONTES = 2
 
 

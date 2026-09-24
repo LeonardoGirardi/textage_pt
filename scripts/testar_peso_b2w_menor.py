@@ -28,6 +28,7 @@ Lê: data/final/textage_pt_{train,val}.csv
 Gera: outputs/results/tfidf_naive_bayes/teste_peso_b2w_menor.txt
 """
 
+import sys
 import time
 from pathlib import Path
 
@@ -38,10 +39,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.metrics import accuracy_score, f1_score
 
-FONTES = [
-    "CHILDES-PT", "Essay-BR", "Redações do 5º ano",
-    "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática",
-]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import TODAS_FONTES as FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
 
 
 def load_config(path: str = "configs/config.yaml") -> dict:

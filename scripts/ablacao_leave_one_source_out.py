@@ -40,6 +40,7 @@ Lê: data/final/textage_pt_{train,val}.csv
 Gera: outputs/results/tfidf_naive_bayes/ablacao_leave_one_source_out.txt
 """
 
+import sys
 import time
 from pathlib import Path
 
@@ -49,10 +50,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.metrics import accuracy_score, f1_score
 
-FONTES_MENOR = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano"]
-FONTES_MAIOR = ["B2W-Reviews", "C-ORAL-BRASIL"]
-FONTE_MISTA = "Discurso & Gramática"
-TODAS_FONTES = FONTES_MENOR + FONTES_MAIOR + [FONTE_MISTA]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import FONTES_MENOR, FONTES_MAIOR, FONTES_MISTAS, TODAS_FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
 
 
 def load_config(path: str = "configs/config.yaml") -> dict:
@@ -104,8 +103,8 @@ def gerar_interpretacao(acc_controle: float, recalls_controle: dict, resultados_
     linhas = ["\n=== INTERPRETAÇÃO ===", ""]
 
     linhas.append(
-        f"Nos {len(TODAS_FONTES)} casos (3 fontes Menor, 2 fontes Maior e a fonte mista\n"
-        "Discurso & Gramática), a recall/acurácia da fonte excluída despenca assim\n"
+        f"Nos {len(TODAS_FONTES)} casos ({len(FONTES_MENOR)} fontes Menor, {len(FONTES_MAIOR)} fontes Maior e as mistas\n"
+        f"{', '.join(FONTES_MISTAS)}), a recall/acurácia da fonte excluída despenca assim\n"
         "que ela sai do treino, enquanto as fontes que continuam no treino seguem\n"
         "estáveis (ou até melhoram um pouco):\n"
     )

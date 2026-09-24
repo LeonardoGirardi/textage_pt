@@ -44,6 +44,7 @@ Gera: outputs/results/sem_essay_br/sem_essay_br.{txt,csv}
       (gráficos: scripts/gerar_graficos.py -> outputs/plots/sem_essay_br/)
 """
 
+import sys
 import time
 from pathlib import Path
 
@@ -59,7 +60,10 @@ from sklearn.svm import LinearSVC
 
 SEED = 42
 ESSAY = "Essay-BR"
-OUTRAS_FONTES = ["CHILDES-PT", "Redações do 5º ano", "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática"]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import TODAS_FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
+
+OUTRAS_FONTES = [f for f in TODAS_FONTES if f != "Essay-BR"]
 ALGORITMOS = {
     "Naive Bayes": lambda: MultinomialNB(),
     "Regressão Logística": lambda: LogisticRegression(max_iter=2000),
@@ -145,7 +149,7 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT_DIR / "sem_essay_br.csv", index=False)
 
-    rel = ["O Essay-BR prejudica a generalização? LOSO nas outras 5 fontes, com e sem Essay-BR no treino",
+    rel = [f"O Essay-BR prejudica a generalização? LOSO nas outras {len(OUTRAS_FONTES)} fontes, com e sem Essay-BR no treino",
            f"TF-IDF max_features={max_features:,}, ngram_range={ngram_range}", "", "Treino completo de cada variante:"]
     for v, (n, fm, por_fonte) in composicao.items():
         rel.append(f"  {v:22s}: {n:,} textos, {fm:.1%} menor | " + ", ".join(f"{k} {c:,}" for k, c in por_fonte.items()))

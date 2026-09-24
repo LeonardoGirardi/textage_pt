@@ -53,10 +53,8 @@ N_ESTIMATORS = 300
 # (não importada) pra manter este script standalone, igual às outras
 # variantes de ablação do projeto (ex.:
 # ablacao_leave_one_source_out_vocab_compartilhado.py).
-FONTES_MENOR = ["CHILDES-PT", "Essay-BR", "Redações do 5º ano"]
-FONTES_MAIOR = ["B2W-Reviews", "C-ORAL-BRASIL"]
-FONTE_MISTA = "Discurso & Gramática"
-TODAS_FONTES = FONTES_MENOR + FONTES_MAIOR + [FONTE_MISTA]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import TODAS_FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
 
 
 def treinar(train_subset: pd.DataFrame) -> RandomForestClassifier:

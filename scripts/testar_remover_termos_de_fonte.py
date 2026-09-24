@@ -45,6 +45,7 @@ Gera: outputs/results/tfidf_naive_bayes/remover_termos_de_fonte.{txt,csv}   (nb)
       (gráficos: scripts/gerar_graficos.py -> outputs/plots/remover_termos_de_fonte/)
 """
 
+import sys
 import argparse
 import time
 from pathlib import Path
@@ -60,10 +61,8 @@ from sklearn.naive_bayes import MultinomialNB
 from sklearn.preprocessing import normalize
 from sklearn.svm import LinearSVC
 
-TODAS_FONTES = [
-    "CHILDES-PT", "Essay-BR", "Redações do 5º ano",
-    "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática",
-]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import TODAS_FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
 PCT_REMOVIDO = [0, 1, 5, 10, 25, 50, 75, 90]
 VARIANTES = ["intra-classe", "geral"]
 MODELOS = {
@@ -155,7 +154,7 @@ def main():
         f"Remoção progressiva de termos associados à fonte (chi²) — TF-IDF + {nome_modelo}",
         f"max_features={max_features:,}, ngram_range={ngram_range}",
         "f1_idade     = F1 macro menor/maior na validação (treino com todas as fontes)",
-        "detect_fonte = acurácia balanceada prevendo a FONTE (6 classes; acaso = 0.167)",
+        f"detect_fonte = acurácia balanceada prevendo a FONTE ({len(TODAS_FONTES)} classes; acaso = {1 / len(TODAS_FONTES):.3f})",
         "loso_media   = acerto médio na fonte excluída do treino (6 rodadas)",
         "",
     ]

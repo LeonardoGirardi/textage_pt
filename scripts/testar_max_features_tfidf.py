@@ -27,6 +27,7 @@ Gera: outputs/results/tfidf_naive_bayes/varredura_max_features.txt
       (gráfico: scripts/gerar_graficos.py -> outputs/plots/varredura_max_features/)
 """
 
+import sys
 import time
 from pathlib import Path
 
@@ -37,10 +38,8 @@ from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.metrics import f1_score
 from sklearn.naive_bayes import MultinomialNB
 
-TODAS_FONTES = [
-    "CHILDES-PT", "Essay-BR", "Redações do 5º ano",
-    "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática",
-]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import TODAS_FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
 VALORES = [500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, None]
 OUT_DIR = Path("outputs/results/tfidf_naive_bayes")
 

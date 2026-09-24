@@ -26,6 +26,7 @@ Gera: outputs/results/sem_essay_br/reducao_essay_br.{txt,csv}
       (gráficos: scripts/gerar_graficos.py -> outputs/plots/sem_essay_br/)
 """
 
+import sys
 import time
 from pathlib import Path
 
@@ -41,8 +42,11 @@ from sklearn.svm import LinearSVC
 
 SEED = 42
 ESSAY = "Essay-BR"
-NIVEIS = [0, 2_500, 5_000, 10_000, 15_000, None]  # None = todos os textos do Essay-BR no treino
-OUTRAS_FONTES = ["CHILDES-PT", "Redações do 5º ano", "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática"]
+NIVEIS = [0, 2_500, 5_000, None]  # None = todos os textos do Essay-BR no treino (7.000 na v0.2.0; eram ~21 mil na v0.1.0)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import TODAS_FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
+
+OUTRAS_FONTES = [f for f in TODAS_FONTES if f != "Essay-BR"]
 ALGORITMOS = {
     "Naive Bayes": lambda: MultinomialNB(),
     "Regressão Logística": lambda: LogisticRegression(max_iter=2000),
@@ -119,7 +123,7 @@ def main():
     df.to_csv(OUT_DIR / "reducao_essay_br.csv", index=False)
     comp.to_csv(OUT_DIR / "reducao_essay_br_composicao.csv", index=False)
 
-    rel = ["Redução do Essay-BR no treino: LOSO das outras 5 fontes (balanceado 50/50 cortando adultos do B2W)",
+    rel = [f"Redução do Essay-BR no treino: LOSO das outras {len(OUTRAS_FONTES)} fontes (balanceado 50/50 cortando adultos do B2W)",
            f"TF-IDF max_features={max_features:,}, ngram_range={ngram_range}", "",
            "Composição do treino em cada nível:", comp.to_string(index=False, float_format="%.3f"), "",
            "f1_val_sem_essay = F1 macro na validação sem Essay-BR; loso_* = acerto na fonte excluída", ""]

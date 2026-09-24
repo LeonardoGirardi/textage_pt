@@ -33,16 +33,17 @@ O total é de 128.790 textos: 64.729 menores (50,3%) e 64.061 maiores.
 | Discurso &amp; Gramática | 3.061 | 4.757 | fala e escrita | idade exata por informante |
 | Redações do 5º ano | 0 | 4.281 | escrita | série (5º ano) |
 
-**Equilíbrio por modalidade:**
+**Critério dos tetos (a revisar):** os tetos foram escolhidos para deixar fala e escrita perto de 50/50
+dentro de cada classe:
 
-- menor: ~31 mil de fala (CHILDES, PEUL) e ~29 mil de escrita (Olimpíada, Essay-BR, Redações);
-- maior: ~31 mil de fala (C-ORAL, PEUL, SP2010) e 30 mil de escrita (B2W);
-- o D&amp;G, misto, contribui para as duas classes.
+- menor: ~31 mil de fala e ~29 mil de escrita;
+- maior: ~31 mil de fala e 30 mil de escrita.
 
-Assim, a modalidade não indica a classe.
+O critério foi uma escolha feita na montagem da v2, não um requisito do projeto. Para rever, basta mudar
+`source_caps` no `configs/config.yaml` e rodar o build de novo (~2 min).
 
-**Limitação:** na célula escrita × maior, o B2W é a única fonte. Não há outra fonte aberta de escrita adulta
-com idade conhecida no projeto.
+**Hipótese para um experimento à parte (fala × escrita):** o B2W é a única fonte de *escrita* adulta. Por
+isso o LOSO dele pode medir sobretudo o salto de modalidade. Ainda não foi testado isoladamente.
 
 ## Split (70/15/15, agrupado e estratificado por fonte × classe)
 
@@ -84,6 +85,24 @@ Acerto por fonte no teste da v2 (SVM linear):
    em que menores e maiores foram registrados no mesmo gênero e nas mesmas condições. Nelas, o TF-IDF fica
    perto do acaso. Quando a fonte e o gênero são mantidos constantes, sobra pouco sinal de idade no
    vocabulário. É a medida mais direta da tarefa "idade", sem o atalho da fonte.
+
+## Experimentos do relatório rodados de novo na v2 (24/09/2026)
+
+Todos os experimentos das seções 6.1–6.16 do relatório rodaram de novo sobre a v2. O transformer (6.17) fica
+para depois. Os scripts agora usam a lista única de fontes de `src/fontes.py`, com as 9 fontes da v2. Os
+resultados da v1 continuam em `outputs/results_v1_6fontes/` e os gráficos novos estão em `outputs/plots/`.
+
+| Experimento | v1 | v2 | Leitura |
+|---|---|---|---|
+| 4 algoritmos (F1 val / LOSO médio) | 0,89–0,91 / 0,23–0,37 | 0,82–0,83 / 0,43–0,50 | generalização melhor em todos |
+| Sem Essay-BR, corte no B2W (SVM, LOSO) | 0,42 → 0,49 | 0,52 → 0,53 | **o Essay-BR deixou de atrapalhar** |
+| Redução gradual do Essay-BR (SVM) | sobe com menos Essay-BR | estável (~0,52) | idem |
+| Stopwords (SVM, LOSO original → sem stopwords) | 0,37 → 0,36 | 0,50 → 0,48 | igual à v1: tirar stopwords não ajuda |
+| Só stopwords (F1) | 0,80 | 0,71 | palavras funcionais ainda identificam a fonte |
+| Remover termos de fonte (SVM, 0% → 90%) | LOSO 0,37 → 0,16 | LOSO 0,50 → 0,26 | igual à v1: tirar termos de fonte nunca melhora o LOSO |
+| max_features (NB, LOSO) | cai com vocabulário maior | 0,45 (≤20 mil) → 0,43 (50 mil) → 0,37 (200 mil) | igual à v1 |
+| D&amp;G, idade dentro da fonte (NB, acurácia / referência) | 0,55 / 0,52 | 0,64 / 0,62 | ~2 pontos acima de chutar a classe majoritária |
+| Atributos + Random Forest, LOSO por fonte | 0,02–0,51 | 0,05–0,76 | Essay-BR 0,02 → 0,58; C-ORAL 0,07 → 0,51 |
 
 ## Pendências
 

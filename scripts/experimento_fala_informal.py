@@ -67,10 +67,17 @@ from sklearn.metrics import accuracy_score, f1_score
 FONTES_FALADAS = ["CHILDES-PT", "C-ORAL-BRASIL"]
 RANDOM_SEED = 42
 
-# Recall de referência do leave-one-source-out GERAL (todas as 6 fontes,
-# 4 delas escritas) — outputs/results/tfidf_naive_bayes/ablacao_leave_one_source_out.txt
-RECALL_CHILDES_REF_GERAL = 0.1699
-RECALL_CORAL_REF_GERAL = 0.1502
+# Recall de referência do leave-one-source-out GERAL (todas as fontes do
+# dataset), lido do relatório de scripts/ablacao_leave_one_source_out.py
+# (antes fixo no código com os valores da v0.1.0: CHILDES 0.1699, C-ORAL 0.1502).
+def _recall_loso_geral(fonte: str, path: str = "outputs/results/tfidf_naive_bayes/ablacao_leave_one_source_out.txt"):
+    import re
+    m = re.search(rf"{re.escape(fonte)}\s*: recall ([0-9.]+) .*EXCLUÍDA DO TREINO", Path(path).read_text())
+    return float(m.group(1)) if m else float("nan")
+
+
+RECALL_CHILDES_REF_GERAL = _recall_loso_geral("CHILDES-PT")
+RECALL_CORAL_REF_GERAL = _recall_loso_geral("C-ORAL-BRASIL")
 
 
 def load_config(path: str = "configs/config.yaml") -> dict:
@@ -195,7 +202,7 @@ def main():
     )
     interpretacao.append(
         f"Recall do CHILDES-PT no leave-one-source-out GERAL (excluído, mas as\n"
-        f"outras 5 fontes no treino incluem 4 escritas): {RECALL_CHILDES_REF_GERAL:.4f}"
+        f"outras fontes no treino incluem as escritas): {RECALL_CHILDES_REF_GERAL:.4f}"
     )
     delta = recall_childes_coral_balanceado - RECALL_CHILDES_REF_GERAL
     if abs(delta) < 0.05:

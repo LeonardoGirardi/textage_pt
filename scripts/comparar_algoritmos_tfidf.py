@@ -23,6 +23,7 @@ Gera: outputs/results/tfidf_algoritmos/comparacao_algoritmos.txt
       outputs/results/tfidf_algoritmos/comparacao_algoritmos.csv
 """
 
+import sys
 import time
 from pathlib import Path
 
@@ -37,10 +38,8 @@ from sklearn.naive_bayes import MultinomialNB
 from sklearn.svm import LinearSVC
 
 SEED = 42
-TODAS_FONTES = [
-    "CHILDES-PT", "Essay-BR", "Redações do 5º ano",
-    "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática",
-]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.fontes import TODAS_FONTES  # noqa: E402  (lista única de fontes, v0.2.0)
 ALGORITMOS = {
     "Naive Bayes": lambda: MultinomialNB(),
     "Regressão Logística": lambda: LogisticRegression(max_iter=2000),
