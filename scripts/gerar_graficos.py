@@ -925,6 +925,127 @@ def dataset():
                          "atributos por classe/fonte e correlações. Cor laranja = menor, azul = maior, cinza = fonte mista.")
 
 
+NOMES_FONTES_NOVAS = {"+Olimpíada": "+ Olimpíada", "+PEUL-1980": "+ PEUL-1980", "+SP2010": "+ SP2010",
+                      "+NURC-Recife": "+ NURC-Recife", "+MuPe": "+ MuPe", "+Olimpíada+PEUL": "+ Olimp. + PEUL",
+                      "+Olimpíada+PEUL+SP2010": "+ Olimp. + PEUL + SP2010", "+todas": "+ todas as 5"}
+
+
+def fontes_novas():
+    """Cada fonte candidata sozinha no treino atual (testar_cada_fonte_nova.py) e o conjunto sugerido."""
+    partes = [RES / "cada_fonte_nova/cada_fonte_nova.csv", RES / "cada_fonte_nova/conjunto_sugerido.csv"]
+    if not existe(partes[0]):
+        return
+    df = pd.concat([pd.read_csv(p) for p in partes if p.exists()]).drop_duplicates(["variante", "algoritmo"])
+    variantes = [v for v in NOMES_FONTES_NOVAS if v in set(df["variante"])]
+    pasta = "fontes_novas"
+    cols = [f"loso_{f}" for f in FONTES] + ["loso_media_originais", "f1_val"]
+    ref = df[df["variante"] == "atual"].set_index("algoritmo")[cols]
+
+    # 01 — ganho/perda por fonte original (média dos 4 algoritmos), heatmap divergente
+    delta = (df.set_index(["variante", "algoritmo"])[cols] - ref).groupby(level="variante").mean().loc[variantes]
+    fig, ax = plt.subplots(figsize=(10.5, 0.55 * len(variantes) + 1.8))
+    m = delta.values
+    ax.imshow(m, cmap=DIVERGENTE.reversed(), vmin=-0.5, vmax=0.5, aspect="auto")
+    for i in range(m.shape[0]):
+        for j in range(m.shape[1]):
+            ax.text(j, i, (f"{m[i, j]:+.2f}" if abs(m[i, j]) >= 0.005 else "0.00").replace(".", ","), ha="center", va="center", fontsize=8,
+                    color="#ffffff" if abs(m[i, j]) > 0.3 else TEXTO, fontweight="bold" if j >= 6 else "normal")
+    ax.set_xticks(range(len(cols)), [CURTO[f] for f in FONTES] + ["Média\nLOSO", "F1\nvalidação"])
+    ax.set_yticks(range(len(variantes)), [NOMES_FONTES_NOVAS[v] for v in variantes])
+    ax.axvline(5.5, color=SUPERFICIE, linewidth=4)
+    ax.tick_params(colors=TEXTO2, labelsize=9, length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    titulo(ax, "Ganho (azul) e perda (vermelho) no acerto de cada fonte original quando ela sai do treino\n"
+               "diferença para o dataset atual, média dos 4 algoritmos")
+    salvar(fig, pasta, "01_ganho_perda_por_fonte")
+
+    # 02 — F1 de validação x generalização (SVM linear), valores absolutos
+    svm = df[df["algoritmo"] == "SVM linear"].set_index("variante")
+    ordem = ["atual"] + variantes
+    fig, ax = plt.subplots(figsize=(12, 4.6))
+    barras(ax, ["Atual"] + [NOMES_FONTES_NOVAS[v].replace(" + ", "\n+").replace("+ ", "+") for v in variantes],
+           {"F1 macro na validação": (svm.loc[ordem, "f1_val"].values, AZUL),
+            "Acerto na fonte excluída (LOSO, média das 6 originais)": (svm.loc[ordem, "loso_media_originais"].values,
+                                                                        LARANJA)})
+    legenda_topo(ax)
+    rotulos(ax, y="Métrica (validação)")
+    titulo(ax, "SVM linear: desempenho na validação x generalização para fonte nunca vista")
+    salvar(fig, pasta, "02_f1_vs_loso_svm")
+
+    # 03 — acerto absoluto por fonte excluída, incluindo as fontes novas (SVM linear)
+    novas = ["Olimpíada", "PEUL-1980", "SP2010", "NURC-Recife", "MuPe"]
+    todas_cols = [f"loso_{f}" for f in FONTES + novas]
+    fig, ax = plt.subplots(figsize=(12, 0.55 * len(ordem) + 1.8))
+    heatmap(ax, svm.loc[ordem, todas_cols].values, ["Atual"] + [NOMES_FONTES_NOVAS[v] for v in variantes],
+            [CURTO[f] for f in FONTES] + novas)
+    ax.axvline(5.5, color=SUPERFICIE, linewidth=4)
+    titulo(ax, "SVM linear: acerto na fonte excluída do treino (em branco: fonte fora da variante)")
+    salvar(fig, pasta, "03_loso_por_fonte_svm")
+    INDICE[pasta] = ("Fontes candidatas (Olimpíada, PEUL-1980, SP2010, NURC-Recife, MuPe) adicionadas uma a uma e em "
+                     "conjunto ao treino atual, em memória (dataset oficial inalterado). 01: ganho/perda no LOSO de "
+                     "cada fonte original; 02: F1 x LOSO; 03: LOSO absoluto de todas as fontes.")
+
+
+def olimpiada_sem_essay_br():
+    p = RES / "olimpiada/olimpiada_sem_essay_br.csv"
+    if not existe(p):
+        return
+    df = pd.read_csv(p)
+    svm = df[df["algoritmo"] == "SVM linear"].set_index("variante")
+    nomes = {"atual": "Atual", "+Olimpiada": "+ Olimpíada", "+Olimpiada-EssayBR": "+ Olimpíada\n− Essay-BR",
+             "+Olimpiada-EssayBR+fala_adulta": "+ Olimpíada\n− Essay-BR\n+ fala adulta"}
+    variantes = [v for v in nomes if v in svm.index]
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    barras(ax, [nomes[v] for v in variantes],
+           {"Média das 6 originais": (svm.loc[variantes, "loso_media_originais"].values, AZUL),
+            "Olimpíada": (svm.loc[variantes, "loso_Olimpíada"].values, LARANJA),
+            "Essay-BR": (svm.loc[variantes, "loso_Essay-BR"].values, AQUA)})
+    ax.legend(frameon=False, fontsize=9, labelcolor=TEXTO, loc="upper center", ncols=3)
+    rotulos(ax, y="Acerto na fonte fora do treino")
+    titulo(ax, "SVM linear: sem o Essay-BR, a Olimpíada vira a única escrita de adolescentes e deixa de ser reconhecida")
+    salvar(fig, "olimpiada_sem_essay_br", "loso_olimpiada_essay")
+    INDICE["olimpiada_sem_essay_br"] = ("Olimpíada (Poema, Memórias, Crônica) com e sem o Essay-BR: média do LOSO sobe, "
+                                        "mas o acerto na própria Olimpíada cai quando ela é a única fonte do tipo.")
+
+
+def dataset_oficial():
+    """v1 (6 fontes) x v2 (9 fontes, com tetos): scripts/avaliar_dataset_oficial.py."""
+    p1, p2 = RES / "dataset_oficial/v1_6fontes.csv", RES / "dataset_oficial/v2.csv"
+    if not existe(p1, p2):
+        return
+    v1, v2 = pd.read_csv(p1, index_col=0), pd.read_csv(p2, index_col=0)
+    algos = list(v1.index)
+    pasta = "dataset_oficial"
+
+    # 01 — F1 no teste e LOSO médio (6 originais), v1 x v2, por algoritmo
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.6), sharey=True)
+    for ax, (col, tit) in zip(axes, [("f1_test", "F1 macro no teste"),
+                                     ("loso_media_originais", "Acerto na fonte excluída (LOSO, média das 6 originais)")]):
+        barras(ax, algos, {"v1 (6 fontes)": (v1.loc[algos, col].values, AZUL),
+                           "v2 (9 fontes, com tetos)": (v2.loc[algos, col].values, LARANJA)})
+        legenda_topo(ax)
+        titulo(ax, tit)
+    rotulos(axes[0], y="Métrica")
+    salvar(fig, pasta, "01_v1_vs_v2")
+
+    # 02 — acerto por fonte no teste (v2), todas as fontes
+    fontes = [c.removeprefix("teste_") for c in v2.columns if c.startswith("teste_")]
+    curto = {**CURTO, "Olimpíada": "Olimpíada", "PEUL-1980": "PEUL-1980", "SP2010": "SP2010"}
+    fig, ax = plt.subplots(figsize=(12, 3.4))
+    heatmap(ax, v2[[f"teste_{f}" for f in fontes]].values, algos, [curto[f] for f in fontes])
+    titulo(ax, "v2: acerto por fonte no teste (treino com todas as fontes)")
+    salvar(fig, pasta, "02_acerto_teste_por_fonte_v2")
+
+    # 03 — LOSO por fonte (v2), todas as fontes
+    fig, ax = plt.subplots(figsize=(12, 3.4))
+    heatmap(ax, v2[[f"loso_{f}" for f in fontes]].values, algos, [curto[f] for f in fontes])
+    titulo(ax, "v2: acerto na fonte quando ela sai do treino (leave-one-source-out)")
+    salvar(fig, pasta, "03_loso_por_fonte_v2")
+    INDICE[pasta] = ("Dataset oficial v1 (6 fontes) x v2 (9 fontes, tetos por fonte × classe, split estratificado por "
+                     "fonte): F1 no teste, LOSO médio e acerto por fonte.")
+
+
 def escrever_indice():
     linhas = ["# Gráficos: TextAge-PT", "",
               "Gerado por `scripts/gerar_graficos.py`. Uma pasta por experimento.", ""]
@@ -941,7 +1062,8 @@ def main():
     for f in [dataset, baseline_tfidf_nb, loso_tfidf_nb, loso_atributos_rf, atributos_classificadores,
               comparacao_algoritmos_tfidf, curvas_aprendizado, varredura_max_features, remover_termos_de_fonte,
               vocab_compartilhado, ordem_palavras_embaralhada, idade_real_dentro_da_fonte, fala_informal,
-              peso_b2w_menor, stopwords, sem_essay_br, reducao_essay_br, transformers]:
+              peso_b2w_menor, stopwords, sem_essay_br, reducao_essay_br, transformers, fontes_novas,
+              olimpiada_sem_essay_br, dataset_oficial]:
         print(f"▶ {f.__name__}")
         f()
     escrever_indice()
