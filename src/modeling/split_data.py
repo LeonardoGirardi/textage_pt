@@ -124,12 +124,14 @@ def grouped_stratified_split(df: pd.DataFrame, config: dict) -> pd.DataFrame:
     # que são estritos sobre coerção de tipo em atribuições parciais).
     df["split"] = pd.Series(pd.NA, index=df.index, dtype="object")
 
-    # Aloca grupos separadamente para cada classe (estratificação), depois
-    # une — assim a proporção underage/of_age é preservada em cada split.
-    for label in [True, False]:
-        subset = df[df["underage"] == label]
-        if subset.empty:
-            continue
+    # Aloca grupos separadamente para cada estrato, depois une. Até a
+    # v0.1.0 o estrato era só a classe (underage); desde a v0.2.0
+    # (split.stratify_by_source) é fonte × classe, para que cada fonte
+    # apareça em treino/validação/teste na mesma proporção — senão uma fonte
+    # com poucos grupos grandes (ex.: PEUL-1980, 45 falantes) pode cair
+    # quase inteira em uma partição só, e a avaliação por fonte fica frágil.
+    estratos = ["source", "underage"] if split_cfg.get("stratify_by_source") else ["underage"]
+    for _, subset in df.groupby(estratos):
         group_sizes = subset.groupby("group_id").size()
         assignment = _assign_groups_to_splits(group_sizes, ratios, seed)
         df.loc[subset.index, "split"] = subset["group_id"].map(assignment)
@@ -157,6 +159,11 @@ def report_split(df: pd.DataFrame) -> None:
     dist = df.groupby(["source", "split"]).size().unstack(fill_value=0)
     dist_pct = dist.div(dist.sum(axis=1), axis=0).mul(100).round(1)
     print(dist_pct.to_string())
+
+    print("\n  Linhas por fonte × classe em cada split (menor / total):")
+    tab = df.groupby(["source", "split"])["underage"].agg(["sum", "size"])
+    tab = (tab["sum"].astype(int).astype(str) + " / " + tab["size"].astype(str)).unstack(fill_value="0 / 0")
+    print(tab[[c for c in ["train", "val", "test"] if c in tab.columns]].to_string())
 
     # Verificação de integridade: nenhum grupo deve aparecer em mais de um split
     leak = df.groupby("group_id")["split"].nunique()

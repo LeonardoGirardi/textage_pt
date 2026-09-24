@@ -3,7 +3,7 @@
 project:
   name: "TextAge-PT"
   language: "pt-BR"
-  version: "0.1.0"
+  version: "0.2.0"   # 24/09/2026: + Olimpíada, PEUL-1980, SP2010; tetos por fonte × classe (v1 em data/final_v1_6fontes/)
 
 # Definição das classes
 labels:
@@ -73,6 +73,59 @@ sources:
     processed_path: "data/processed/discurso_gramatica.csv"
     url: "https://deg.uff.br/corpus-dg/"
 
+  # --- Fontes adicionadas em 24/09/2026 (v0.2.0) ---
+  # Escolhidas pelos testes em memória (docs/teste_cada_fonte_nova.md):
+  # Olimpíada + PEUL-1980 deram o maior ganho no leave-one-source-out
+  # (+0,18 na média dos 4 algoritmos) e SP2010 tira o C-ORAL do isolamento
+  # na fala adulta. MuPe e NURC-Recife ficaram de fora (ganho pequeno,
+  # redundantes com o SP2010).
+
+  olimpiada:
+    type: "written"
+    # Série escolar pela categoria do concurso (sem idade por aluno); só as
+    # categorias do 5º ano do EF ao 1º ano do EM (~10–16 anos). Artigo de
+    # opinião (2º–3º EM, pode ter alunos com 18+) fica de fora — ver
+    # src/collection/collect_olimpiada.py e docs/teste_olimpiada_sem_essay_br.md.
+    age_range: [10, 16]
+    underage: true
+    categorias: ["poema", "memorias", "cronica"]
+    raw_path: "data/raw/olimpiada/"
+    processed_path: "data/processed/olimpiada.csv"
+    url: "https://www.cenpec.org.br/pesquisa/textos-finalistas-olimpiada-de-lingua-portuguesa/"
+
+  peul_censo1980:
+    type: "spoken"
+    # Idade exata por falante (7 a 62 anos nos 45 falantes baixados); menores e adultos no mesmo
+    # gênero (entrevista) — ver src/collection/collect_peul_censo1980.py.
+    age_range: [7, 62]
+    underage: null  # calculado por falante (age < 18)
+    raw_path: "data/raw/peul_censo1980/"
+    processed_path: "data/processed/peul_censo1980.csv"
+    url: "https://peul.letras.ufrj.br/amostras/censo-1980"
+
+  sp2010:
+    type: "spoken"
+    # Adultos (faixa etária por falante) — ver src/collection/collect_coraa_adultos.py.
+    age_range: [18, 90]
+    underage: false
+    raw_path: "data/raw/coraa/"
+    processed_path: "data/processed/sp2010.csv"
+    url: "https://huggingface.co/datasets/gabrielrstan/CORAA-v1.1"
+
+# Tetos por fonte × classe (v0.2.0), aplicados em build_and_explore.py
+# DEPOIS da limpeza (contagens exatas), por amostragem aleatória com a seed
+# do split. Fonte/classe ausente = sem teto. Objetivo: ~64 mil textos por
+# classe, com fala e escrita perto de 50/50 dentro de cada classe (a
+# modalidade não indica a classe) e nenhuma fonte dominando a sua célula
+# classe × modalidade — exceto escrita × maior, em que o B2W é a única
+# fonte de escrita adulta disponível (limitação registrada).
+source_caps:
+  essay_br:        {menor: 10000}
+  b2w_reviews:     {maior: 30000}
+  coral_brasil:    {maior: 13000}
+  peul_censo1980:  {maior: 9000}
+  sp2010:          {maior: 9000}
+
 # Limpeza de texto (seção 6.3 do artigo)
 cleaning:
   # min/max de tokens REAIS por entrada (contagem via spaCy, exclui
@@ -110,6 +163,8 @@ split:
   validation: 0.15
   test: 0.15
   stratify: true                # preserva a proporção de underage em cada partição
+  stratify_by_source: true      # v0.2.0: estratifica por fonte × classe (cada fonte
+                                 # aparece em treino/val/teste na mesma proporção)
   group_by: "group_id"          # split por autor/documento/sessão — evita vazamento
                                  # de dados entre partições (ver src/modeling/split_data.py)
   random_seed: 42

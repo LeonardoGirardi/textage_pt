@@ -5,6 +5,8 @@
 data/raw/
 data/processed/
 data/final/
+data/final_v1_6fontes/
+data/variantes/
 
 # Caches
 __pycache__/

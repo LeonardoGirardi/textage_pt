@@ -59,30 +59,34 @@ SOURCE_LABELS = {
     "b2w_reviews": "B2W-Reviews",
     "coral_brasil": "C-ORAL-BRASIL",
     "discurso_gramatica": "Discurso & Gramática",
+    "olimpiada": "Olimpíada",
+    "peul_censo1980": "PEUL-1980",
+    "sp2010": "SP2010",
 }
 
 def build_dataset(config: dict) -> pd.DataFrame:
-    """Une todos os CSVs processados em um único dataset final."""
-    processed_dir = Path("data/processed")
-    csv_files = sorted(processed_dir.glob("*.csv"))
+    """Une os CSVs processados das fontes ATIVAS (configs/config.yaml → sources).
 
-    # Exclui o arquivo de output final
-    final_name = Path(config["output"]["dataset_final"]).name
-    csv_files = [f for f in csv_files if f.name != final_name]
-
-    if not csv_files:
-        print("⚠️  Nenhum arquivo processado encontrado em data/processed/")
-        return pd.DataFrame()
-
-    print("📂 Carregando fontes:")
+    Até a v0.1.0 este passo lia todo *.csv de data/processed/; desde a v0.2.0
+    só entram as fontes listadas no config, para que coletores engatilhados
+    (ex.: MuPe, NURC-Recife) não entrem no dataset sem decisão explícita.
+    Fontes com a chave "categorias" (Olimpíada) são filtradas pela coluna
+    "categoria" do arquivo processado.
+    """
+    print("📂 Carregando fontes ativas (configs/config.yaml → sources):")
     dfs = []
-    for f in csv_files:
-        try:
-            df = pd.read_csv(f, low_memory=False)
-            print(f"  ✓ {f.name:25s}: {len(df):>8,} linhas")
-            dfs.append(df)
-        except Exception as e:
-            print(f"  ✗ {f.name}: {e}")
+    for chave, cfg in config["sources"].items():
+        f = Path(cfg["processed_path"])
+        if not f.exists():
+            print(f"  ✗ {chave}: '{f}' não encontrado")
+            continue
+        df = pd.read_csv(f, low_memory=False)
+        n = len(df)
+        if cfg.get("categorias"):
+            df = df[df["categoria"].isin(cfg["categorias"])]
+        print(f"  ✓ {f.name:25s}: {len(df):>8,} linhas" + (f" (de {n:,}, categorias {cfg['categorias']})"
+                                                          if len(df) != n else ""))
+        dfs.append(df)
 
     if not dfs:
         return pd.DataFrame()
@@ -128,6 +132,28 @@ def build_dataset(config: dict) -> pd.DataFrame:
     df_final = df_final.sample(frac=1, random_state=seed).reset_index(drop=True)
 
     return df_final
+
+
+def apply_source_caps(df: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """Aplica os tetos por fonte × classe (configs/config.yaml → source_caps).
+
+    Roda DEPOIS da limpeza, para que as contagens finais batam com o teto.
+    Amostragem aleatória por linha, com a seed do split (reprodutível).
+    """
+    caps = config.get("source_caps") or {}
+    seed = config.get("split", {}).get("random_seed", 42)
+    manter = pd.Series(True, index=df.index)
+    print("\n✂️  Tetos por fonte × classe (source_caps):")
+    for chave, teto in caps.items():
+        fonte = SOURCE_LABELS.get(chave, chave)
+        for classe, n_max in teto.items():
+            mask = (df["source"] == fonte) & (df["underage"] == (classe == "menor"))
+            n = int(mask.sum())
+            if n > n_max:
+                cortar = df[mask].sample(n=n - n_max, random_state=seed).index
+                manter.loc[cortar] = False
+            print(f"  {fonte:22s} {classe:5s}: {n:>7,} → {min(n, n_max):>7,}")
+    return df[manter].reset_index(drop=True)
 
 
 def save_dataset(df: pd.DataFrame, config: dict):
@@ -288,6 +314,9 @@ if __name__ == "__main__":
     print("\n🧹 Aplicando limpeza (seção 6.3)...")
     df, clean_report, discarded_lang = clean_dataframe(df, config)
     print_report(clean_report)
+
+    df = apply_source_caps(df, config)
+    clean_report["apos_tetos_por_fonte"] = len(df)
 
     # Persiste o relatório de limpeza — antes só ia pro console e se perdia
     # a cada rerun (build_tabela_atributos.py, por exemplo, tinha os números
