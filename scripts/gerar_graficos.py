@@ -654,6 +654,38 @@ def sem_essay_br():
                               "com e sem rebalancear as classes.")
 
 
+def reducao_essay_br():
+    p = RES / "sem_essay_br/reducao_essay_br.csv"
+    if not existe(p):
+        return
+    df = pd.read_csv(p)
+    algos = list(dict.fromkeys(df["algoritmo"]))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 4.5), sharey=True)
+    for a in algos:
+        d = df[df["algoritmo"] == a].sort_values("n_essay")
+        ax1.plot(d["n_essay"], d["loso_media"], color=COR_ALGORITMO[a], linewidth=2, marker="o", markersize=6, label=a)
+    ax1.set_ylim(0, 1)
+    estilo(ax1, grade_x=True)
+    rotulos(ax1, "Textos do Essay-BR mantidos no treino", "Acerto na fonte excluída (LOSO, média das outras 5)")
+    titulo(ax1, "LOSO médio por quantidade de Essay-BR")
+    legenda(ax1, loc="upper right")
+
+    cores_fonte = {"CHILDES-PT": LARANJA, "Redações do 5º ano": AMARELO, "B2W-Reviews": AZUL,
+                   "C-ORAL-BRASIL": "#4a3aa7", "Discurso & Gramática": AQUA}
+    d = df[df["algoritmo"] == "SVM linear"].sort_values("n_essay")
+    for f, cor in cores_fonte.items():
+        ax2.plot(d["n_essay"], d[f"loso_{f}"], color=cor, linewidth=2, marker="o", markersize=5)
+        ax2.annotate(CURTO[f], (d["n_essay"].iloc[-1], d[f"loso_{f}"].iloc[-1]), xytext=(6, 0),
+                     textcoords="offset points", va="center", fontsize=8, color=TEXTO)
+    ax2.set_xlim(right=d["n_essay"].max() * 1.18)
+    estilo(ax2, grade_x=True)
+    rotulos(ax2, "Textos do Essay-BR mantidos no treino")
+    titulo(ax2, "SVM linear: acerto em cada fonte fora do treino")
+    salvar(fig, "sem_essay_br", "reducao_essay_br")
+    INDICE["sem_essay_br"] = INDICE.get("sem_essay_br", "") + (" Redução gradual do Essay-BR (0 a todos os textos), "
+                                                               "balanceando com corte no B2W.")
+
+
 def transformers():
     states = sorted(Path("outputs/checkpoints").glob("*/checkpoint-*/trainer_state.json"))
     if not states:
@@ -909,7 +941,7 @@ def main():
     for f in [dataset, baseline_tfidf_nb, loso_tfidf_nb, loso_atributos_rf, atributos_classificadores,
               comparacao_algoritmos_tfidf, curvas_aprendizado, varredura_max_features, remover_termos_de_fonte,
               vocab_compartilhado, ordem_palavras_embaralhada, idade_real_dentro_da_fonte, fala_informal,
-              peso_b2w_menor, stopwords, sem_essay_br, transformers]:
+              peso_b2w_menor, stopwords, sem_essay_br, reducao_essay_br, transformers]:
         print(f"▶ {f.__name__}")
         f()
     escrever_indice()

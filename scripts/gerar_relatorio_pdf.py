@@ -243,6 +243,10 @@ def carregar():
     d["smoke"] = (RES / "transformer_bert-base-portuguese-cased/relatorio_smoke.txt").read_text()
     c = RES / "sem_essay_br/sem_essay_br.csv"
     d["sem_essay"] = pd.read_csv(c) if c.exists() else None
+    c = RES / "sem_essay_br/reducao_essay_br.csv"
+    d["reducao"] = pd.read_csv(c) if c.exists() else None
+    c = RES / "sem_essay_br/reducao_essay_br_composicao.csv"
+    d["reducao_comp"] = pd.read_csv(c) if c.exists() else None
     return d
 
 
@@ -432,13 +436,7 @@ def secao_dataset(d):
       "natureza da fonte: alunos do ensino médio no Essay-BR e do 5º ano do ensino fundamental nas Redações. "
       "No C-ORAL-BRASIL, vem da faixa etária do falante; falantes "
       "com faixa desconhecida são descartados.")
-    caixa("Como o Essay-BR foi coletado", "Segundo os autores do corpus (Marinho, Anchiêta &amp; Moura, 2021; 2022), "
-          "as redações foram extraídas por <i>web scraping</i> de dois sites públicos, Vestibular UOL e Educação UOL, "
-          "onde usuários enviam redações no modelo do ENEM e recebem a correção de especialistas. O artigo afirma "
-          "que os textos “were written by high school students”, mas não descreve como isso foi verificado, e o "
-          "corpus não traz idade, série ou escola por redação. Por isso, o rótulo “menor” do Essay-BR é "
-          "<b>presumido</b>: não há como garantir a idade de cada autor, e parte dos textos pode ser de alunos do "
-          "3º ano com 18 anos ou de candidatos adultos. O efeito disso na generalização é testado na Seção 6.15.")
+    caixa("Como o Essay-BR foi coletado", COLETA_ESSAY.format(secao="6.15"))
     fig(PLOTS / "dataset/03_idades.png", "Distribuição de idade nas fontes com idade anotada. A linha marca o corte de 18 anos.")
 
     h2("3.4 Limpeza")
@@ -871,55 +869,17 @@ def secao_experimentos(d):
 
 
     # 6.15 sem Essay-BR
-    se = d["sem_essay"]
-    if se is not None:
+    if d["sem_essay"] is not None:
         h2("6.15 O Essay-BR prejudica a generalização?")
-        p("<b>Teste exploratório: o dataset principal não foi alterado.</b> As variantes abaixo são montadas só "
-          "dentro do script, e todos os outros experimentos continuam usando o dataset com o Essay-BR.")
-        p("<b>Motivação:</b> o rótulo “menor” do Essay-BR é presumido (Seção 3.3), e ele é a fonte que mais pesa na "
-          "classe “menor” (~30 mil de ~60 mil textos) e a de pior LOSO (0,01). <b>Método</b> "
-          "(<font name='DJM'>scripts/testar_sem_essay_br.py</font>): mede o LOSO das <b>outras 5 fontes</b> em cinco "
-          "variantes do treino. O F1 é medido na validação sem as linhas do Essay-BR, igual para todas.")
-        bullets([
-            "<b>Com Essay-BR</b>: o treino atual.",
-            "<b>Sem Essay-BR, corte no B2W</b> (comparação principal): tira o Essay-BR e corta só adultos do B2W, por "
-            "amostragem aleatória (seed 42), até as classes ficarem 50/50. Os menores reais do B2W, o C-ORAL-BRASIL e "
-            "o Discurso &amp; Gramática ficam inteiros. O balanceamento é feito uma vez e o LOSO roda sobre esse "
-            "conjunto, como no dataset atual.",
-            "<b>Rebalanceado por rodada</b> (com e sem Essay-BR): controle. Tirar uma fonte do treino também muda a "
-            "proporção das classes; aqui a classe mais numerosa é subamostrada para 50/50 em cada rodada do LOSO, o "
-            "que separa o efeito do Essay-BR do efeito da proporção.",
-            "<b>Sem Essay-BR</b>, sem balancear: referência (treino com 34% de menores).",
-        ])
-        tabela([["Treino", "Textos", "Menor", "Maior", "Composição"],
-                ["Com Essay-BR", "84.257", "42.367", "41.890", "B2W 25.449; Essay-BR 21.141; C-ORAL 14.915; CHILDES 14.459; D&amp;G 5.152; Redações 3.141"],
-                ["Sem Essay-BR, corte no B2W", "42.452", "21.226", "21.226",
-                 "C-ORAL 14.915; CHILDES 14.459; D&amp;G 5.152; B2W 4.785 (4.534 adultos + 251 menores); Redações 3.141"]],
-               [1.6, 0.7, 0.7, 0.7, 3.6], "Composição do treino na comparação principal.")
-        p("Sem o Essay-BR, a classe “menor” tem 21.226 textos no treino. Para igualar, os adultos do B2W caem de "
-          "25.198 para 4.534. Com isso, o CHILDES-PT passa a ser 68% da classe “menor” e o C-ORAL-BRASIL 69% da classe "
-          "“maior”.")
-        nomes = {"com_essay": "Com Essay-BR", "sem_essay_corte_b2w": "Sem Essay-BR, corte no B2W",
-                 "com_essay_balanceado": "Com Essay-BR, rebalanceado por rodada",
-                 "sem_essay": "Sem Essay-BR", "sem_essay_balanceado": "Sem Essay-BR, rebalanceado por rodada"}
-        vs = [v for v in nomes if v in set(se["variante"])]
-        algos = list(dict.fromkeys(se["algoritmo"]))
-        tabela([["Variante"] + [f"{a}<br/>F1 / LOSO" for a in algos]] +
-               [[nomes[v]] + [f"{f2(r['f1_val_sem_essay'])} / {f2(r['loso_media'])}"
-                              for _, r in se[se["variante"] == v].iterrows()] for v in vs],
-               [2, 1, 1, 1, 1], "F1 (validação sem Essay-BR) e LOSO médio das outras 5 fontes.")
-        fontes5 = [c.replace("loso_", "") for c in se.columns if c.startswith("loso_") and c != "loso_media"]
-        for alg in ["Naive Bayes", "SVM linear"]:
-            dd = se[se["algoritmo"] == alg].set_index("variante")
-            tabela([["Variante"] + [CURTO[f].replace("&", "&amp;") for f in fontes5]] +
-                   [[nomes[v]] + [f2(dd.loc[v, f"loso_{f}"]) for f in fontes5] for v in vs],
-                   [2] + [0.8] * len(fontes5), f"{alg}: acerto em cada fonte quando ela fica fora do treino.")
-        fig(PLOTS / "sem_essay_br/f1_e_loso.png", "F1 e LOSO médio com e sem Essay-BR, com e sem rebalanceamento.")
-        fig(PLOTS / "sem_essay_br/loso_por_fonte.png", "Acerto na fonte excluída, por variante (Naive Bayes e SVM).")
-        caixa("Interpretação", INTERP_SEM_ESSAY)
+        secao_sem_essay(d)
 
-    # 6.16 transformer
-    h2("6.16 Transformer (BERTimbau): teste de pipeline")
+    # 6.16 redução gradual do Essay-BR
+    if d.get("reducao") is not None:
+        h2("6.16 Redução gradual do Essay-BR")
+        secao_reducao_essay(d)
+
+    # 6.17 transformer
+    h2("6.17 Transformer (BERTimbau): teste de pipeline")
     p("<b>Situação:</b> só um <i>smoke test</i> foi rodado, para validar o pipeline "
       "(<font name='DJM'>src/modeling/train_transformer_local.py</font>): BERTimbau (Souza, Nogueira &amp; Lotufo, "
       "2020), baseado em BERT (Devlin et al., 2019), com 2.000 textos de treino, 1 época, em CPU.")
@@ -931,11 +891,147 @@ def secao_experimentos(d):
             ["Teste (completo)", f2(get(tst, "test_accuracy"), 3), f2(get(tst, "test_f1_macro"), 3)]],
            [2, 1, 1], "Smoke test do BERTimbau (2 mil textos, 1 época).")
     caixa("Interpretação", "Mesmo com 2,4% do treino e 1 época, o BERTimbau supera o baseline no teste. Ainda não "
-          "se sabe como ele se comporta no LOSO; esse é o principal experimento pendente (Seção 9).")
+          "se sabe como ele se comporta no LOSO; esse é o principal experimento pendente (Seção 10).")
+
+
+def secao_sem_essay(d, ref_coleta="Seção 3.3"):
+    """Teste sem o Essay-BR: usado na Seção 6.15 do relatório completo e no relatório avulso."""
+    se = d["sem_essay"]
+    p("<b>Teste exploratório: o dataset principal não foi alterado.</b> As variantes abaixo são montadas só "
+      "dentro do script, e todos os outros experimentos continuam usando o dataset com o Essay-BR.")
+    p(f"<b>Motivação:</b> o rótulo “menor” do Essay-BR é presumido ({ref_coleta}), e ele é a fonte que mais pesa na "
+      "classe “menor” (~30 mil de ~60 mil textos) e a de pior LOSO (0,01). <b>Método</b> "
+      "(<font name='DJM'>scripts/testar_sem_essay_br.py</font>): mede o LOSO das <b>outras 5 fontes</b> em cinco "
+      "variantes do treino. O F1 é medido na validação sem as linhas do Essay-BR, igual para todas.")
+    bullets([
+        "<b>Com Essay-BR</b>: o treino atual.",
+        "<b>Sem Essay-BR, corte no B2W</b> (comparação principal): tira o Essay-BR e corta só adultos do B2W, por "
+        "amostragem aleatória (seed 42), até as classes ficarem 50/50. Os menores reais do B2W, o C-ORAL-BRASIL e "
+        "o Discurso &amp; Gramática ficam inteiros. O balanceamento é feito uma vez e o LOSO roda sobre esse "
+        "conjunto, como no dataset atual.",
+        "<b>Rebalanceado por rodada</b> (com e sem Essay-BR): controle. Tirar uma fonte do treino também muda a "
+        "proporção das classes; aqui a classe mais numerosa é subamostrada para 50/50 em cada rodada do LOSO, o "
+        "que separa o efeito do Essay-BR do efeito da proporção.",
+        "<b>Sem Essay-BR</b>, sem balancear: referência (treino com 34% de menores).",
+    ])
+    tabela([["Treino", "Textos", "Menor", "Maior", "Composição"],
+            ["Com Essay-BR", "84.257", "42.367", "41.890", "B2W 25.449; Essay-BR 21.141; C-ORAL 14.915; CHILDES 14.459; D&amp;G 5.152; Redações 3.141"],
+            ["Sem Essay-BR, corte no B2W", "42.452", "21.226", "21.226",
+             "C-ORAL 14.915; CHILDES 14.459; D&amp;G 5.152; B2W 4.785 (4.534 adultos + 251 menores); Redações 3.141"]],
+           [1.6, 0.7, 0.7, 0.7, 3.6], "Composição do treino na comparação principal.")
+    p("Sem o Essay-BR, a classe “menor” tem 21.226 textos no treino. Para igualar, os adultos do B2W caem de "
+      "25.198 para 4.534. Com isso, o CHILDES-PT passa a ser 68% da classe “menor” e o C-ORAL-BRASIL 69% da classe "
+      "“maior”.")
+    nomes = {"com_essay": "Com Essay-BR", "sem_essay_corte_b2w": "Sem Essay-BR, corte no B2W",
+             "com_essay_balanceado": "Com Essay-BR, rebalanceado por rodada",
+             "sem_essay": "Sem Essay-BR", "sem_essay_balanceado": "Sem Essay-BR, rebalanceado por rodada"}
+    vs = [v for v in nomes if v in set(se["variante"])]
+    algos = list(dict.fromkeys(se["algoritmo"]))
+    tabela([["Variante"] + [f"{a}<br/>F1 / LOSO" for a in algos]] +
+           [[nomes[v]] + [f"{f2(r['f1_val_sem_essay'])} / {f2(r['loso_media'])}"
+                          for _, r in se[se["variante"] == v].iterrows()] for v in vs],
+           [2, 1, 1, 1, 1], "F1 (validação sem Essay-BR) e LOSO médio das outras 5 fontes.")
+    fontes5 = [c.replace("loso_", "") for c in se.columns if c.startswith("loso_") and c != "loso_media"]
+    for alg in ["Naive Bayes", "SVM linear"]:
+        dd = se[se["algoritmo"] == alg].set_index("variante")
+        tabela([["Variante"] + [CURTO[f].replace("&", "&amp;") for f in fontes5]] +
+               [[nomes[v]] + [f2(dd.loc[v, f"loso_{f}"]) for f in fontes5] for v in vs],
+               [2] + [0.8] * len(fontes5), f"{alg}: acerto em cada fonte quando ela fica fora do treino.")
+    fig(PLOTS / "sem_essay_br/f1_e_loso.png", "F1 e LOSO médio com e sem Essay-BR, com e sem rebalanceamento.")
+    fig(PLOTS / "sem_essay_br/loso_por_fonte.png", "Acerto na fonte excluída, por variante (Naive Bayes e SVM).")
+    caixa("Interpretação", INTERP_SEM_ESSAY)
+
+
+def secao_reducao_essay(d):
+    """Seção 6.16: curva de redução do Essay-BR."""
+    red, comp = d["reducao"], d["reducao_comp"]
+    p("<b>Teste exploratório: o dataset principal não foi alterado.</b>")
+    p("<b>Pergunta:</b> existe uma quantidade intermediária de Essay-BR que reduza a dependência da fonte sem deixar "
+      "a classe “menor” concentrada no CHILDES-PT? <b>Método</b> "
+      "(<font name='DJM'>scripts/testar_reducao_essay_br.py</font>): mantém 0, 2.500, 5.000, 10.000, 15.000 ou todos "
+      "os textos do Essay-BR no treino (amostragem aleatória, seed 42) e, em cada nível, corta só adultos do B2W até "
+      "as classes ficarem 50/50, como na comparação principal da Seção 6.15. O LOSO das outras 5 fontes roda sobre "
+      "cada conjunto, sem rebalancear por rodada.")
+    nome_f = lambda f: CURTO.get(f, f).replace("&", "&amp;")  # noqa: E731
+    tabela([["Essay-BR no treino", "Textos", "Adultos do B2W", "Fonte dominante nos menores",
+             "Fonte dominante nos maiores"]] +
+           [[milhar(r["n_essay"]), milhar(r["textos"]), milhar(r["b2w_adultos"]),
+             f"{nome_f(r['fonte_dominante_menor'])} ({pct(r['pct_dominante_menor'], 0)})",
+             f"{nome_f(r['fonte_dominante_maior'])} ({pct(r['pct_dominante_maior'], 0)})"] for _, r in comp.iterrows()],
+           [1.2, 1, 1.1, 1.6, 1.6], "Composição do treino em cada nível de Essay-BR.")
+    algos = list(dict.fromkeys(red["algoritmo"]))
+    niveis = sorted(red["n_essay"].unique())
+    tabela([["Essay-BR no treino"] + [f"{a}<br/>LOSO médio" for a in algos] + ["F1 (SVM)"]] +
+           [[milhar(n)] + [f2(red[(red["n_essay"] == n) & (red["algoritmo"] == a)]["loso_media"].iloc[0]) for a in algos]
+            + [f2(red[(red["n_essay"] == n) & (red["algoritmo"] == "SVM linear")]["f1_val_sem_essay"].iloc[0])]
+            for n in niveis],
+           [1.2, 1, 1, 1, 1, 0.8], "LOSO médio das outras 5 fontes e F1 por nível de Essay-BR.")
+    fontes5 = [c.replace("loso_", "") for c in red.columns if c.startswith("loso_") and c != "loso_media"]
+    sv = red[red["algoritmo"] == "SVM linear"].set_index("n_essay")
+    tabela([["Essay-BR no treino"] + [nome_f(f) for f in fontes5]] +
+           [[milhar(n)] + [f2(sv.loc[n, f"loso_{f}"]) for f in fontes5] for n in niveis],
+           [1.2] + [0.9] * len(fontes5), "SVM linear: acerto em cada fonte fora do treino, por nível de Essay-BR.")
+    fig(PLOTS / "sem_essay_br/reducao_essay_br.png",
+        "LOSO médio por quantidade de Essay-BR (esquerda) e acerto por fonte no SVM (direita).")
+    caixa("Resultado", "Não aparece um ponto intermediário vantajoso: o LOSO médio melhora de forma quase contínua "
+          "conforme o Essay-BR diminui, em todos os algoritmos (SVM de 0,42 com todos os textos para 0,49 sem nenhum; "
+          "Naive Bayes de 0,28 para 0,41), com F1 estável em ~0,87–0,88. O ganho se concentra no B2W (SVM: 0,41 → "
+          "0,76), enquanto o CHILDES-PT varia no sentido oposto (0,30 → 0,23) e Redações do 5º ano, D&amp;G e "
+          "C-ORAL-BRASIL quase não mudam. Uma ressalva de desenho: para manter 50/50, o número de adultos do B2W "
+          "acompanha o de Essay-BR (4,5 mil a 25 mil), então a curva mede as duas mudanças juntas nas rodadas em "
+          "que o B2W está no treino.")
+
+
+def secao_discussao_essay(d):
+    """Seção 7: leitura do autor sobre o Essay-BR, deixada em aberto."""
+    h1("7. Discussão em aberto: o papel do Essay-BR")
+    p("Esta seção registra a minha leitura dos testes das Seções 6.15 e 6.16. Ela não fecha uma decisão: a escolha "
+      "sobre o Essay-BR fica para ser discutida com o orientador, e o dataset principal segue inalterado até lá.")
+    h2("7.1 Cada combinação de classe e modalidade tem um gênero só")
+    tabela([["", "Fala", "Escrita"],
+            ["<b>Menor</b>", "CHILDES-PT (crianças de 0 a 9 anos)", "Essay-BR (redação ENEM) e Redações do 5º ano"],
+            ["<b>Maior</b>", "C-ORAL-BRASIL (conversa adulta)", "B2W-Reviews (review de produto)"]],
+           [0.8, 2.4, 2.8], "Gênero textual por classe e modalidade. O Discurso &amp; Gramática é a exceção, mas é pequeno.")
+    p("Olhando o dataset desse jeito, percebo que cada célula tem um gênero exclusivo. Quando o LOSO retira o B2W, "
+      "não sobra nenhum exemplo de escrita adulta no treino, e o modelo precisa classificar reviews sem nunca ter "
+      "visto um adulto escrevendo. Minha interpretação da curva de redução é que o Essay-BR não cria esse problema, "
+      "mas reforça a associação “texto escrito = menor”: quanto menos Essay-BR, mais fraca ela fica, e é por isso que "
+      "o ganho aparece quase todo no B2W.")
+    h2("7.2 O que o LOSO está medindo aqui")
+    p("Neste dataset, retirar uma fonte equivale a retirar um gênero inteiro de uma classe. Por isso, entendo que o "
+      "LOSO baixo mistura duas coisas: o modelo não ter aprendido idade e o modelo não conseguir extrapolar para um "
+      "gênero que nunca viu naquela classe. A segunda é uma exigência difícil para qualquer modelo. Um LOSO que "
+      "isolasse só a primeira exigiria pelo menos duas fontes por célula da tabela acima, o que o dataset atual não tem.")
+    h2("7.3 Retirar o Essay-BR muda a tarefa")
+    p("O Essay-BR é a única fonte grande de adolescentes, ainda que com idade presumida. Sem ele, a classe “menor” "
+      "passa a ser formada quase só por crianças de 0 a 10 anos (CHILDES-PT e Redações do 5º ano), e o problema se "
+      "aproxima de “criança × adulto”. A pergunta do trabalho, com o corte do ECA, é sobretudo a faixa de 13 a 17 "
+      "anos contra 18 ou mais, e essa faixa ficaria praticamente sem dados. Vejo aqui uma troca:")
+    bullets([
+        "<b>Com o Essay-BR</b>: a tarefa é a pretendida, mas com rótulo presumido e um gênero preso à classe.",
+        "<b>Sem o Essay-BR</b>: a generalização melhora um pouco, mas a tarefa se torna outra, mais fácil.",
+    ])
+    h2("7.4 Caminhos possíveis")
+    bullets([
+        "<b>(a) Manter o Essay-BR</b> e assumir a limitação no texto, usando o teste de redução como medida de quanto "
+        "ele pesa.",
+        "<b>(b) Separar as tarefas</b>: reportar “criança × adulto” (sem Essay-BR) e “menor × maior” (com Essay-BR) "
+        "como dois recortes, explicitando o que cada um mede.",
+        "<b>(c) Tratar os testes dentro de uma fonte</b> (B2W e D&amp;G, ROC-AUC ~0,68–0,69) como a evidência principal "
+        "sobre idade, por serem os únicos em que fonte e gênero ficam fixos, e usar o LOSO como diagnóstico da "
+        "dependência da fonte.",
+        "<b>(d) Buscar adolescentes em um gênero que também tenha adultos</b>, o que resolveria a estrutura da Seção "
+        "7.1. As tentativas até aqui esbarraram em acesso (Iboruna exige cadastro) ou em volume e data (PEUL, 1980).",
+    ])
+    caixa("Em aberto", "Tendo a achar que uma combinação de (a) e (c) seria a mais defensável, porque não descarta o "
+          "único dado de adolescentes disponível e apoia a conclusão sobre idade nos testes mais controlados. Mas "
+          "isso ainda não está decidido: quero discutir com o orientador se a tarefa deve continuar sendo “menor × "
+          "maior” com as limitações descritas, se vale reportar os dois recortes, ou se é o caso de insistir em uma "
+          "fonte de adolescentes com idade verificada antes de fechar o dataset.")
 
 
 def secao_sintese(d):
-    h1("7. Síntese: o que funciona e o que não funciona")
+    h1("8. Síntese: o que funciona e o que não funciona")
     tabela([
         ["Estratégia", "Resultado", "Veredito"],
         ["Trocar o algoritmo (NB, Reg. Logística, SVM, RF)", "F1 ~0,89–0,91; LOSO 0,23–0,37", "Não resolve"],
@@ -950,6 +1046,8 @@ def secao_sintese(d):
         ["Retirar o Essay-BR (rótulo presumido), cortando adultos do B2W para 50/50", "LOSO médio 0,27–0,42 → 0,31–0,49; "
          "melhora B2W, piora CHILDES e C-ORAL", "Melhora parcial"],
         ["Idem, com proporção igualada em cada rodada (controle)", "LOSO médio 0,35–0,48 → 0,47–0,61", "Maior melhora observada"],
+        ["Reduzir o Essay-BR gradualmente (0 a 21 mil textos)", "LOSO melhora de forma contínua com menos Essay-BR; "
+         "sem ponto intermediário vantajoso", "Em discussão (Seção 7)"],
         ["LOSO como parte da avaliação", "Mostra a dependência da fonte que o F1 geral não mostra", "Recomendado"],
     ], [2.6, 2.4, 1.2], "Resumo de todas as estratégias testadas.")
     caixa("Conclusão até aqui", "Com fontes em que cada uma é (quase) de uma classe só, nenhum dos modelos e "
@@ -962,7 +1060,7 @@ def secao_sintese(d):
 
 
 def secao_limitacoes():
-    h1("8. Limitações conhecidas")
+    h1("9. Limitações conhecidas")
     bullets([
         "<b>Poucos contra-exemplos.</b> Os menores reais do B2W são 251 no treino e 44 na validação, então as métricas "
         "sobre eles têm margem de erro grande.",
@@ -984,16 +1082,24 @@ def secao_limitacoes():
 
 
 def secao_pendencias():
-    h1("9. Pendências e próximos passos")
+    h1("10. Pendências e próximos passos")
     bullets([
         "<b>Treino completo do BERTimbau</b> (84 mil textos, 3 épocas) na GPU (Colab T4 ou RTX 3050).",
         "<b>LOSO no transformer</b> (6 treinos): verifica se um modelo contextual também depende da fonte. É o "
         "principal experimento pendente.",
         "<b>mDeBERTa</b> como segundo transformer (opcional, comparação).",
         "<b>Enviar o dataset ao orientador</b> (splits de treino, validação e teste + dicionário de colunas).",
-        "Levar a síntese da Seção 7 para uma seção de “lições para construção de corpora de idade” no artigo.",
+        "Levar a síntese da Seção 8 para uma seção de “lições para construção de corpora de idade” no artigo.",
     ])
 
+
+COLETA_ESSAY = ("Segundo os autores do corpus (Marinho, Anchiêta &amp; Moura, 2021; 2022), "
+          "as redações foram extraídas por <i>web scraping</i> de dois sites públicos, Vestibular UOL e Educação UOL, "
+          "onde usuários enviam redações no modelo do ENEM e recebem a correção de especialistas. O artigo afirma "
+          "que os textos “were written by high school students”, mas não descreve como isso foi verificado, e o "
+          "corpus não traz idade, série ou escola por redação. Por isso, o rótulo “menor” do Essay-BR é "
+          "<b>presumido</b>: não há como garantir a idade de cada autor, e parte dos textos pode ser de alunos do "
+          "3º ano com 18 anos ou de candidatos adultos. O efeito disso na generalização é testado na Seção {secao}.")
 
 INTERP_SEM_ESSAY = (
     "<b>Comparação principal (mesmo protocolo do dataset atual).</b> Com o corte no B2W, o LOSO médio sobe em todos "
@@ -1085,7 +1191,8 @@ def apendice():
         ["6.13", "scripts/testar_peso_b2w_menor.py", "tfidf_naive_bayes/teste_peso_b2w_menor.txt", "peso_b2w_menor/"],
         ["6.14", "scripts/experimento_fala_informal.py", "tfidf_naive_bayes/experimento_fala_informal.txt", "fala_informal/"],
         ["6.15", "scripts/testar_sem_essay_br.py", "sem_essay_br/sem_essay_br.*", "sem_essay_br/"],
-        ["6.16", "src/modeling/train_transformer_local.py, notebooks/finetune_transformer_colab.ipynb",
+        ["6.16", "scripts/testar_reducao_essay_br.py", "sem_essay_br/reducao_essay_br*.csv", "sem_essay_br/reducao_essay_br.png"],
+        ["6.17", "src/modeling/train_transformer_local.py, notebooks/finetune_transformer_colab.ipynb",
          "transformer_bert-base-portuguese-cased/relatorio_smoke.txt", "transformer_…/"],
         ["n/d", "scripts/gerar_graficos.py, scripts/gerar_relatorio_pdf.py", "n/d", "todos / este PDF"],
     ], [0.65, 2.55, 2.35, 1.6], "Onde está cada coisa no repositório.")
@@ -1108,6 +1215,7 @@ def main():
     secao_atributos(d)
     secao_protocolo()
     secao_experimentos(d)
+    secao_discussao_essay(d)
     secao_sintese(d)
     secao_limitacoes()
     secao_pendencias()
