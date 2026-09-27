@@ -26,7 +26,9 @@ Lê: data/final/textage_pt_{train,val,test}.csv (rodar da raiz do projeto)
 Gera: outputs/results/transformer_<modelo>/relatorio[_smoke].txt
 """
 
+import sys
 import time
+import types
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +37,15 @@ import torch
 import yaml
 from sklearn.metrics import accuracy_score, f1_score
 from torch.utils.data import Dataset
+
+# O PyTorch ROCm do Windows (RX 7600) vem sem torch.distributed, mas o Trainer
+# e o accelerate importam torch.distributed.tensor.DTensor só pra checar se o
+# modelo tem parâmetros distribuídos. Sem distributed não existe DTensor, então
+# um módulo vazio no lugar faz a checagem dar "não" e o treino segue normal.
+if not torch.distributed.is_available():
+    _stub = types.ModuleType("torch.distributed.tensor")
+    _stub.DTensor = type("DTensor", (), {})
+    sys.modules["torch.distributed.tensor"] = sys.modules["torch.distributed._tensor"] = _stub
 from transformers import (
     AutoModelForSequenceClassification,
     AutoTokenizer,

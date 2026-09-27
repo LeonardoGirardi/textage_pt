@@ -1107,6 +1107,61 @@ def tetos():
                        "x sem tetos. Split fixo, tetos dentro de cada partição.")
 
 
+def tetos_seeds():
+    """Teste dos tetos repetido com vários splits (scripts/testar_tetos.py --seeds)."""
+    p = RES / "tetos/tetos_seeds.csv"
+    if not existe(p):
+        return
+    df = pd.read_csv(p)
+    metricas = {"acerto_medio_fontes_teste": ("Acerto médio por fonte (teste)", AZUL),
+                "loso_media_9": ("LOSO médio (9 fontes)", LARANJA),
+                "teste_Discurso & Gramática": ("D&G no teste (idade no mesmo gênero)", AQUA),
+                "teste_PEUL-1980": ("PEUL no teste (idade no mesmo gênero)", AMARELO)}
+    nomes = {"A_v2_atual": "A. v2 atual", "B_maior_nivelado": "B. maior\nnivelado",
+             "C_nivelado_essay20": "C. nivelado\n+ Essay 20k", "D_nivelado_essay5": "D. nivelado\n+ Essay 5k",
+             "E_sem_tetos": "E. sem tetos"}
+    n_seeds = df["seed"].nunique()
+    por_seed = df.groupby(["config", "seed"])[list(metricas)].mean()  # média dos 3 algoritmos em cada split
+    media, desvio = por_seed.groupby("config").mean(), por_seed.groupby("config").std()
+
+    # 1) valores absolutos, com a barra de erro = desvio padrão entre os splits
+    fig, ax = plt.subplots(figsize=(12, 4.8))
+    barras(ax, [nomes[c] for c in media.index], {r: (media[m].values, cor) for m, (r, cor) in metricas.items()},
+           rotulo_valores=False)
+    largura = 0.8 / len(metricas)
+    for i, m in enumerate(metricas):
+        pos = np.arange(len(media)) - 0.4 + largura * (i + 0.5)
+        ax.errorbar(pos, media[m].values, yerr=desvio[m].values, fmt="none", ecolor=TEXTO, elinewidth=1, capsize=3)
+        for px, v in zip(pos, media[m].values):
+            ax.text(px, v + desvio[m].max() + 0.015, f"{v:.2f}", ha="center", va="bottom", fontsize=7, color=TEXTO2)
+    ax.legend(frameon=False, fontsize=8, labelcolor=TEXTO, loc="upper center", ncols=4)
+    rotulos(ax, y="Métrica (média de NB, LR e SVM)")
+    titulo(ax, f"Tetos por fonte × classe em {n_seeds} splits (barra de erro = desvio padrão entre os splits)")
+    salvar(fig, "tetos", "comparacao_configuracoes_seeds")
+
+    # 2) diferença para a A no mesmo split: ponto = cada split, traço = média
+    delta = (por_seed - por_seed.xs("A_v2_atual", level="config")).drop(index="A_v2_atual", level="config")
+    outras = [c for c in nomes if c != "A_v2_atual"]
+    fig, axs = plt.subplots(1, len(metricas), figsize=(13, 4), sharey=True)
+    lim = max(0.05, float(np.abs(delta.values).max()) * 1.15)
+    for ax, (m, (r, cor)) in zip(axs, metricas.items()):
+        ax.axhline(0, color=TEXTO2, linewidth=1)
+        for j, c in enumerate(outras):
+            v = delta.xs(c, level="config")[m].values
+            ax.scatter(np.full(len(v), j), v, s=18, color=cor, alpha=0.75, zorder=3)
+            ax.plot([j - 0.25, j + 0.25], [v.mean()] * 2, color=TEXTO, linewidth=2, zorder=4)
+        ax.set_xticks(range(len(outras)), [c[0] for c in outras])
+        ax.set_ylim(-lim, lim)
+        estilo(ax)
+        ax.set_title(r, fontsize=9, color=TEXTO)
+    axs[0].set_ylabel("Diferença para a A (mesmo split)", color=TEXTO2)
+    fig.suptitle(f"Cada configuração menos a v2 atual (A), em {n_seeds} splits: ponto = um split, traço = média. "
+                 "Acima de 0 = melhor que A", fontsize=10, color=TEXTO, x=0.01, ha="left")
+    salvar(fig, "tetos", "diferenca_para_v2_seeds")
+    INDICE["tetos"] = INDICE.get("tetos", "") + (f" Arquivos *_seeds: o mesmo teste em {n_seeds} splits (média ± "
+                                                  "desvio e diferença para a v2 atual dentro de cada split).")
+
+
 def escrever_indice():
     linhas = ["# Gráficos: TextAge-PT", "",
               "Gerado por `scripts/gerar_graficos.py`. Uma pasta por experimento.", ""]
@@ -1124,7 +1179,7 @@ def main():
               comparacao_algoritmos_tfidf, curvas_aprendizado, varredura_max_features, remover_termos_de_fonte,
               vocab_compartilhado, ordem_palavras_embaralhada, idade_real_dentro_da_fonte, fala_informal,
               peso_b2w_menor, stopwords, sem_essay_br, reducao_essay_br, transformers, fontes_novas,
-              olimpiada_sem_essay_br, dataset_oficial, tetos]:
+              olimpiada_sem_essay_br, dataset_oficial, tetos, tetos_seeds]:
         print(f"▶ {f.__name__}")
         f()
     escrever_indice()

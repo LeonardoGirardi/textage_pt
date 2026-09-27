@@ -63,9 +63,34 @@ Média dos 3 algoritmos:
 - **Nivelar a classe maior (B–D) só troca o erro de lado:** melhora C-ORAL e SP2010 (+0,09 a +0,14 no LOSO)
   e piora CHILDES e Olimpíada (−0,05 a −0,09).
 - **A diferença de 1–2 pontos na média não é conclusiva:** o teste usou um split só, sem medir variância.
+  Por isso ele foi repetido com 5 splits (ver abaixo).
 - **Sem tetos (E) é o pior** na média do LOSO e no D&amp;G.
-- **Recomendação: manter A** (a decisão é do Leonardo). Tem o melhor D&amp;G (idade dentro do mesmo gênero), o melhor CHILDES e o maior F1
+- **Recomendação: manter A** (decisão tomada em 27/09, após o teste com 5 splits abaixo). Tem o melhor D&amp;G (idade dentro do mesmo gênero), o melhor CHILDES e o maior F1
   entre as configurações balanceadas.
+
+**Teste dos tetos com 5 splits (`scripts/testar_tetos.py --seeds 42 1 2 3 4`, 27/09/2026):** o dataset é
+montado uma vez, e o split e os sorteios dos tetos são refeitos em cada seed. A seed 42 reproduz exatamente
+a tabela acima. Resultados em `outputs/results/tetos/tetos_seeds.*` e gráficos em `outputs/plots/tetos/*_seeds.png`.
+
+Diferença para a A **no mesmo split** (média dos 3 algoritmos; entre parênteses, o mínimo e o máximo nos 5 splits):
+
+| Config | LOSO médio (9) | D&amp;G teste | PEUL teste | F1 teste |
+|---|---|---|---|---|
+| B. maior nivelado | +0,010 (+0,009 a +0,014) | −0,024 (−0,035 a −0,013) | +0,005 (−0,006 a +0,015) | −0,026 |
+| C. nivelado + Essay-BR 20 mil | +0,005 (+0,002 a +0,010) | −0,046 (−0,049 a −0,041) | +0,013 (−0,004 a +0,031) | −0,015 |
+| D. nivelado + Essay-BR 5 mil | +0,013 (+0,009 a +0,018) | −0,014 (−0,025 a +0,003) | +0,002 (−0,011 a +0,011) | −0,033 |
+| E. sem tetos | −0,009 (−0,015 a −0,004) | −0,079 (−0,087 a −0,073) | +0,035 (+0,013 a +0,058) | +0,007 |
+
+- **As diferenças são pequenas, mas se repetem:** B, C e D ganham da A no LOSO médio em todos os 5 splits
+  (+0,5 a +1,3 ponto). B, C e E perdem da A no D&amp;G em todos os splits (−2 a −8 pontos). D perde em média,
+  mas ganha num dos splits.
+- **O PEUL varia muito entre splits** (desvio ~0,02–0,03, com 45 falantes). Só a E se destaca nele (+0,035).
+- **Nenhuma configuração é a melhor em tudo.** Nivelar a classe maior troca ~1 ponto de LOSO médio por
+  ~1–5 pontos de D&amp;G.
+- **A continua defensável.** Ela tem o melhor D&amp;G, que é a medida de idade sem o atalho da fonte. A
+  alternativa mais forte é a D (melhor LOSO médio, perda no D&amp;G menor e não sistemática).
+- **Decisão (27/09/2026): fica a A.** O ganho médio das outras configurações no LOSO (~1 ponto) é pequeno e
+  custa D&amp;G. Os tetos da v0.2.0 em `configs/config.yaml` não mudam.
 
 **Hipótese para um experimento à parte (fala × escrita):** o B2W é a única fonte de *escrita* adulta. Por
 isso o LOSO dele pode medir sobretudo o salto de modalidade. Ainda não foi testado isoladamente.
@@ -133,8 +158,6 @@ resultados da v1 continuam em `outputs/results_v1_6fontes/` e os gráficos novos
 
 - **Transformers** (BERTimbau e mDeBERTa): rodar na v2 e medir o acerto no PEUL e no D&amp;G. Esse é o teste
   que diz se o transformer capta idade e não só a fonte.
-- **Tetos:** decidir entre manter a configuração A (recomendada pelo teste dos tetos) ou mudar, antes de
-  rodar os transformers.
 - **Relatório principal** (`relatorio_textage_pt.pdf`, `scripts/gerar_relatorio_pdf.py`): o texto descreve a
   v1, mas `outputs/results/` agora tem os resultados da v2 (os da v1 estão em `outputs/results_v1_6fontes/`).
   Antes de regenerar esse PDF, é preciso decidir se ele fica como registro da v1 ou passa a descrever a v2.

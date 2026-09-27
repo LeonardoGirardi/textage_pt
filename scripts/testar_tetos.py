@@ -33,11 +33,17 @@ Configurações (lado menor limitado a ~64,7 mil com o Essay-BR em 10 mil):
   E_sem_tetos       : referência (classes desbalanceadas)
 
 Uso:
-    python scripts/testar_tetos.py
+    python scripts/testar_tetos.py                       # split único (seed 42)
+    python scripts/testar_tetos.py --seeds 42 1 2 3 4    # 5 splits: média ± desvio
 
-Gera: outputs/results/tetos/tetos.{txt,csv}
+Com --seeds, o dataset é montado uma vez e, para cada seed, o split e os
+sorteios dos tetos são refeitos (mede quanto o resultado varia só pelo sorteio).
+
+Gera: outputs/results/tetos/tetos.{txt,csv} (seed 42) ou
+      outputs/results/tetos/tetos_seeds.{txt,csv} (várias seeds)
 """
 
+import argparse
 import sys
 import time
 from pathlib import Path
@@ -89,7 +95,7 @@ def configuracoes(n: pd.Series) -> dict:
     return dict(sorted(cfgs.items()))
 
 
-def aplicar(df: pd.DataFrame, tetos: dict) -> pd.DataFrame:
+def aplicar(df: pd.DataFrame, tetos: dict, seed: int = SEED) -> pd.DataFrame:
     """Aplica cada teto dentro de cada partição, na mesma fração (split preservado)."""
     manter = pd.Series(True, index=df.index)
     for (fonte, menor), teto in tetos.items():
@@ -100,7 +106,7 @@ def aplicar(df: pd.DataFrame, tetos: dict) -> pd.DataFrame:
         for split in ("train", "val", "test"):
             idx = df.index[mask & (df["split"] == split)]
             k = len(idx) - round(len(idx) * teto / n)
-            manter.loc[pd.Series(idx).sample(n=k, random_state=SEED).values] = False
+            manter.loc[pd.Series(idx).sample(n=k, random_state=seed).values] = False
     return df[manter]
 
 
@@ -133,6 +139,11 @@ def avaliar(df: pd.DataFrame, cfg_modelo: dict, t0: float, nome: str) -> dict:
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seeds", type=int, nargs="+", default=[SEED])
+    seeds = ap.parse_args().seeds
+    if seeds != [SEED]:
+        return main_seeds(seeds)
     t0 = time.perf_counter()
     config = load_config()
     print("🔨 Montando o dataset SEM tetos (pipeline oficial, sem atributos)...", flush=True)
@@ -178,6 +189,50 @@ def main():
     (OUT_DIR / "tetos.txt").write_text("\n".join(rel), encoding="utf-8")
     print("\n" + "\n".join(rel))
     print(f"\n💾 {OUT_DIR}/tetos.*  ({time.perf_counter() - t0:.0f}s)")
+
+
+def main_seeds(seeds: list[int]):
+    """Repete o teste com vários splits (seeds) e resume média ± desvio padrão."""
+    t0 = time.perf_counter()
+    config = load_config()
+    print("🔨 Montando o dataset SEM tetos (pipeline oficial, sem atributos)...", flush=True)
+    base = prepare_model_text(clean_dataframe(build_dataset(config), config)[0])
+    cfgs = configuracoes(base.groupby(["source", "underage"]).size())
+    print(f"  {len(base):,} linhas sem tetos ({time.perf_counter() - t0:.0f}s)", flush=True)
+
+    linhas = []
+    for seed in seeds:
+        config["split"]["random_seed"] = seed
+        df = grouped_stratified_split(base, config)
+        for nome, tetos in cfgs.items():
+            r = avaliar(aplicar(df, tetos, seed), config["modeling"]["baseline"], t0, f"{nome} s{seed}")
+            r.insert(0, "config", nome)
+            r.insert(0, "seed", seed)
+            linhas.append(r)
+    df_r = pd.concat(linhas).rename_axis("algoritmo").reset_index()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    df_r.to_csv(OUT_DIR / "tetos_seeds.csv", index=False)
+
+    metricas = ["acerto_medio_fontes_teste", "loso_media_9", "teste_Discurso & Gramática", "teste_PEUL-1980", "f1_teste"]
+    # média dos 3 algoritmos em cada seed; depois média ± desvio entre as seeds
+    por_seed = df_r.groupby(["config", "seed"])[metricas].mean()
+    resumo = por_seed.groupby("config").agg(["mean", "std"])
+    # diferença para a A dentro de cada seed (mesmo split): tira a variação comum às configurações
+    delta = por_seed - por_seed.xs("A_v2_atual", level="config")
+    delta_res = delta.drop(index="A_v2_atual", level="config").groupby("config").agg(["mean", "std", "min", "max"])
+    loso_svm = (df_r[df_r["algoritmo"] == "SVM linear"].groupby("config")[[f"loso_{f}" for f in TODAS_FONTES]]
+                .agg(["mean", "std"]))
+
+    rel = [f"Tetos por fonte × classe com {len(seeds)} splits (seeds {seeds}); tetos dentro de cada partição", "",
+           "=== média ± desvio entre splits (cada valor = média dos 3 algoritmos) ===",
+           resumo.to_string(float_format="%.3f"), "",
+           "=== diferença para A_v2_atual no mesmo split (média, desvio, mín, máx) ===",
+           delta_res.to_string(float_format="%+.3f"), "",
+           "=== por seed ===", por_seed.to_string(float_format="%.3f"), "",
+           "=== LOSO por fonte, SVM linear (média ± desvio) ===", loso_svm.to_string(float_format="%.3f"), ""]
+    (OUT_DIR / "tetos_seeds.txt").write_text("\n".join(rel), encoding="utf-8")
+    print("\n" + "\n".join(rel))
+    print(f"\n💾 {OUT_DIR}/tetos_seeds.*  ({time.perf_counter() - t0:.0f}s)")
 
 
 if __name__ == "__main__":
