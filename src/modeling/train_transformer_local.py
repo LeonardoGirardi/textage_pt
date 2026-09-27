@@ -20,12 +20,16 @@ Pré-requisitos:
 
 Uso:
     python scripts/check_gpu.py                 # confirma que a GPU aparece antes
-    python src/modeling/train_transformer_local.py
+    python src/modeling/train_transformer_local.py                          # smoke test
+    python src/modeling/train_transformer_local.py --completo               # treino completo
+    python src/modeling/train_transformer_local.py --completo --batch 16 --grad-accum 2   # GPU de 8 GB
 
 Lê: data/final/textage_pt_{train,val,test}.csv (rodar da raiz do projeto)
-Gera: outputs/results/transformer_<modelo>/relatorio[_smoke].txt
+Gera: outputs/results/transformer_<modelo>/relatorio[_smoke].txt e
+      predicoes_teste[_smoke].csv (fonte, rótulo, previsão e probabilidade de menor)
 """
 
+import argparse
 import sys
 import time
 import types
@@ -49,6 +53,7 @@ if not torch.distributed.is_available():
 from transformers import (
     AutoModelForSequenceClassification,
     AutoTokenizer,
+    EarlyStoppingCallback,
     Trainer,
     TrainingArguments,
 )
@@ -59,7 +64,9 @@ MAX_LENGTH = 128
 BATCH_SIZE = 8            # por GPU — pequeno de propósito pra caber em 4GB VRAM
 GRAD_ACCUM_STEPS = 4      # 8 x 4 = 32, batch efetivo igual ao config.yaml
 LEARNING_RATE = 2e-5
-EPOCHS = 3
+EPOCHS = 3                # só com --epocas-fixas; o padrão é early stopping
+MAX_EPOCHS = 10           # early stopping: teto de épocas
+PATIENCE = 2              # para se o F1 macro da validação não melhorar por 2 épocas seguidas
 
 SMOKE_TEST = True          # True = valida o pipeline rápido antes do treino completo
 SMOKE_TRAIN_N = 2000
@@ -99,6 +106,16 @@ def compute_metrics(eval_pred):
 
 
 def main():
+    global SMOKE_TEST, BATCH_SIZE, GRAD_ACCUM_STEPS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--completo", action="store_true", help="treino completo (desliga o SMOKE_TEST)")
+    ap.add_argument("--batch", type=int, default=BATCH_SIZE)
+    ap.add_argument("--grad-accum", type=int, default=GRAD_ACCUM_STEPS)
+    ap.add_argument("--epocas-fixas", type=int, default=None,
+                    help="número fixo de épocas, sem early stopping (ex.: 3, como até 27/09/2026)")
+    a = ap.parse_args()
+    SMOKE_TEST = SMOKE_TEST and not a.completo
+    BATCH_SIZE, GRAD_ACCUM_STEPS = a.batch, a.grad_accum
     t0 = time.perf_counter()
 
     print(f"GPU disponível: {torch.cuda.is_available()}")
@@ -119,7 +136,7 @@ def main():
         epochs_rodar = SMOKE_EPOCHS
         print(f"⚡ SMOKE_TEST ativo — treino reduzido a {len(train):,} linhas, val a {len(val):,}, {epochs_rodar} época")
     else:
-        epochs_rodar = EPOCHS
+        epochs_rodar = a.epocas_fixas or MAX_EPOCHS
 
     print(f"train: {len(train):,} | val: {len(val):,} | test: {len(test):,}")
 
@@ -163,6 +180,9 @@ def main():
         train_dataset=train_ds,
         eval_dataset=val_ds,
         compute_metrics=compute_metrics,
+        # Número de épocas escolhido pela validação: para quando o F1 macro não
+        # melhora por PATIENCE épocas e volta para a melhor (load_best_model_at_end).
+        callbacks=[] if (SMOKE_TEST or a.epocas_fixas) else [EarlyStoppingCallback(early_stopping_patience=PATIENCE)],
     )
 
     print("\n🚀 Treinando...")
@@ -170,18 +190,34 @@ def main():
 
     print("\n📊 Avaliando...")
     val_metrics = trainer.evaluate(val_ds)
-    test_metrics = trainer.evaluate(test_ds, metric_key_prefix="test")
+    pred_teste = trainer.predict(test_ds, metric_key_prefix="test")
+    test_metrics = pred_teste.metrics
+    logits = pred_teste.predictions
+    prob_menor = torch.softmax(torch.tensor(logits, dtype=torch.float32), dim=-1)[:, 1].numpy()
+    preds_df = pd.DataFrame({"source": test["source"], "underage": test["underage"].astype(int),
+                             "pred": logits.argmax(-1), "prob_menor": prob_menor})
+    por_fonte = (preds_df["pred"] == preds_df["underage"]).groupby(preds_df["source"]).mean()
 
+    val_por_epoca = [(h["epoch"], h["eval_f1_macro"]) for h in trainer.state.log_history if "eval_f1_macro" in h]
+    melhor_epoca = max(val_por_epoca, key=lambda x: x[1])[0] if val_por_epoca else None
+    parada = ("épocas fixas" if (SMOKE_TEST or a.epocas_fixas)
+              else f"early stopping (máx. {MAX_EPOCHS}, paciência {PATIENCE})")
     report = [
         f"Fine-tuning: {MODEL_NAME}" + (" (SMOKE TEST — subconjunto pequeno, só validação de pipeline)" if SMOKE_TEST else ""),
         f"max_length={MAX_LENGTH}, batch_size={BATCH_SIZE} x grad_accum={GRAD_ACCUM_STEPS} (efetivo {BATCH_SIZE * GRAD_ACCUM_STEPS}), lr={LEARNING_RATE}, epochs={epochs_rodar}",
         f"train: {len(train):,} | val: {len(val):,} | test: {len(test):,}",
+        "",
+        f"épocas: {parada}; treinadas: {trainer.state.epoch:g}; melhor época (modelo usado): {melhor_epoca:g}",
+        "F1 macro na validação por época: " + ", ".join(f"{e:g}: {f:.4f}" for e, f in val_por_epoca),
         "",
         "=== VALIDAÇÃO ===",
         str(val_metrics),
         "",
         "=== TESTE ===",
         str(test_metrics),
+        "",
+        "=== ACERTO NO TESTE POR FONTE ===",
+        por_fonte.to_string(float_format="%.3f"),
     ]
     report_text = "\n".join(report)
     print(report_text)
@@ -191,7 +227,8 @@ def main():
     out_path = Path(f"outputs/results/transformer_{model_slug}/relatorio{'_smoke' if SMOKE_TEST else ''}.txt")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(report_text, encoding="utf-8")
-    print(f"\n💾 Salvo em '{out_path}'")
+    preds_df.to_csv(out_path.with_name(f"predicoes_teste{'_smoke' if SMOKE_TEST else ''}.csv"), index=False)
+    print(f"\n💾 Salvo em '{out_path}' (+ predicoes_teste)")
 
     print(f"\n⏱️  Tempo total: {time.perf_counter() - t0:.1f}s")
 
