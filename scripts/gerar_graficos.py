@@ -1063,6 +1063,50 @@ def dataset_oficial():
                      "fonte): F1 no teste, LOSO médio e acerto por fonte.")
 
 
+def tetos():
+    """Configurações de tetos por fonte × classe (scripts/testar_tetos.py)."""
+    p = RES / "tetos/tetos.csv"
+    if not existe(p):
+        return
+    df = pd.read_csv(p)
+    media = df.groupby("config")[["acerto_medio_fontes_teste", "loso_media_9", "teste_Discurso & Gramática",
+                                  "teste_PEUL-1980"]].mean()
+    nomes = {"A_v2_atual": "A. v2 atual", "B_maior_nivelado": "B. maior\nnivelado",
+             "C_nivelado_essay20": "C. nivelado\n+ Essay 20k", "D_nivelado_essay5": "D. nivelado\n+ Essay 5k",
+             "E_sem_tetos": "E. sem tetos"}
+    fig, ax = plt.subplots(figsize=(12, 4.8))
+    barras(ax, [nomes[c] for c in media.index],
+           {"Acerto médio por fonte (teste)": (media["acerto_medio_fontes_teste"].values, AZUL),
+            "LOSO médio (9 fontes)": (media["loso_media_9"].values, LARANJA),
+            "D&G no teste (idade no mesmo gênero)": (media["teste_Discurso & Gramática"].values, AQUA),
+            "PEUL no teste (idade no mesmo gênero)": (media["teste_PEUL-1980"].values, AMARELO)})
+    ax.legend(frameon=False, fontsize=8, labelcolor=TEXTO, loc="upper center", ncols=4)
+    rotulos(ax, y="Métrica (média de NB, LR e SVM)")
+    titulo(ax, "Configurações de tetos por fonte × classe (média de NB, LR e SVM)")
+    salvar(fig, "tetos", "comparacao_configuracoes")
+
+    svm = df[df["algoritmo"] == "SVM linear"].set_index("config")
+    fontes = [f for f in FONTES if f"loso_{f}" in svm.columns]
+    delta = svm[[f"loso_{f}" for f in fontes]] - svm.loc["A_v2_atual", [f"loso_{f}" for f in fontes]]
+    delta = delta.drop(index="A_v2_atual")
+    fig, ax = plt.subplots(figsize=(11, 3.4))
+    m = delta.values
+    ax.imshow(m, cmap=DIVERGENTE.reversed(), vmin=-0.25, vmax=0.25, aspect="auto")
+    for i in range(m.shape[0]):
+        for j in range(m.shape[1]):
+            ax.text(j, i, f"{m[i, j]:+.2f}".replace(".", ","), ha="center", va="center", fontsize=8,
+                    color="#ffffff" if abs(m[i, j]) > 0.15 else TEXTO)
+    ax.set_xticks(range(len(fontes)), [CURTO[f] for f in fontes])
+    ax.set_yticks(range(len(delta)), [nomes[c].replace("\n", " ") for c in delta.index])
+    ax.tick_params(colors=TEXTO2, labelsize=9, length=0)
+    for s_ in ax.spines.values():
+        s_.set_visible(False)
+    titulo(ax, "SVM linear: LOSO de cada fonte em relação à v2 atual (azul = melhor, vermelho = pior)")
+    salvar(fig, "tetos", "loso_por_fonte_vs_v2")
+    INDICE["tetos"] = ("Teste dos tetos por fonte × classe: v2 atual x classe maior nivelada (com Essay-BR 5k/10k/20k) "
+                       "x sem tetos. Split fixo, tetos dentro de cada partição.")
+
+
 def escrever_indice():
     linhas = ["# Gráficos: TextAge-PT", "",
               "Gerado por `scripts/gerar_graficos.py`. Uma pasta por experimento.", ""]
@@ -1080,7 +1124,7 @@ def main():
               comparacao_algoritmos_tfidf, curvas_aprendizado, varredura_max_features, remover_termos_de_fonte,
               vocab_compartilhado, ordem_palavras_embaralhada, idade_real_dentro_da_fonte, fala_informal,
               peso_b2w_menor, stopwords, sem_essay_br, reducao_essay_br, transformers, fontes_novas,
-              olimpiada_sem_essay_br, dataset_oficial]:
+              olimpiada_sem_essay_br, dataset_oficial, tetos]:
         print(f"▶ {f.__name__}")
         f()
     escrever_indice()

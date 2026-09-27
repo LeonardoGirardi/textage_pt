@@ -42,6 +42,31 @@ dentro de cada classe:
 O critério foi uma escolha feita na montagem da v2, não um requisito do projeto. Para rever, basta mudar
 `source_caps` no `configs/config.yaml` e rodar o build de novo (~2 min).
 
+**Teste dos tetos (`scripts/testar_tetos.py`, 24/09/2026):** o critério foi comparado com quatro
+alternativas. O protocolo foi o seguinte:
+
+- o split é feito uma vez, sobre os dados sem tetos;
+- os tetos são aplicados dentro de cada partição;
+- a avaliação usa TF-IDF + NB/LR/SVM;
+- os resultados estão em `outputs/results/tetos/`.
+
+Média dos 3 algoritmos:
+
+| Config | Acerto médio por fonte (teste) | LOSO médio (9) | D&amp;G teste | PEUL teste | F1 teste |
+|---|---|---|---|---|---|
+| **A. v2 atual** | 0,815 | 0,471 | **0,620** | 0,561 | **0,820** |
+| B. maior nivelado (~15,4 mil/fonte) | 0,820 | 0,485 | 0,592 | 0,559 | 0,791 |
+| C. nivelado + Essay-BR 20 mil | 0,820 | 0,481 | 0,571 | 0,577 | 0,806 |
+| D. nivelado + Essay-BR 5 mil | 0,817 | 0,489 | 0,596 | 0,550 | 0,782 |
+| E. sem tetos (43% menores) | 0,812 | 0,467 | 0,545 | 0,594 | 0,828 |
+
+- **Nivelar a classe maior (B–D) só troca o erro de lado:** melhora C-ORAL e SP2010 (+0,09 a +0,14 no LOSO)
+  e piora CHILDES e Olimpíada (−0,05 a −0,09).
+- **A diferença de 1–2 pontos na média não é conclusiva:** o teste usou um split só, sem medir variância.
+- **Sem tetos (E) é o pior** na média do LOSO e no D&amp;G.
+- **Recomendação: manter A** (a decisão é do Leonardo). Tem o melhor D&amp;G (idade dentro do mesmo gênero), o melhor CHILDES e o maior F1
+  entre as configurações balanceadas.
+
 **Hipótese para um experimento à parte (fala × escrita):** o B2W é a única fonte de *escrita* adulta. Por
 isso o LOSO dele pode medir sobretudo o salto de modalidade. Ainda não foi testado isoladamente.
 
@@ -108,12 +133,15 @@ resultados da v1 continuam em `outputs/results_v1_6fontes/` e os gráficos novos
 
 - **Transformers** (BERTimbau e mDeBERTa): rodar na v2 e medir o acerto no PEUL e no D&amp;G. Esse é o teste
   que diz se o transformer capta idade e não só a fonte.
-- **Relatório em PDF e artigo:** foram escritos sobre a v1. O gerador do PDF mistura resultados da v1 (os
-  experimentos em `outputs/results/`) com a composição da v2 (gráficos do dataset e relatório de limpeza).
-  Antes de regenerar o PDF, é preciso decidir se ele vai descrever a v1 ou a v2.
+- **Tetos:** decidir entre manter a configuração A (recomendada pelo teste dos tetos) ou mudar, antes de
+  rodar os transformers.
+- **Relatório principal** (`relatorio_textage_pt.pdf`, `scripts/gerar_relatorio_pdf.py`): o texto descreve a
+  v1, mas `outputs/results/` agora tem os resultados da v2 (os da v1 estão em `outputs/results_v1_6fontes/`).
+  Antes de regenerar esse PDF, é preciso decidir se ele fica como registro da v1 ou passa a descrever a v2.
+  A v2 já tem relatório próprio: `scripts/gerar_relatorio_v2_pdf.py` → `outputs/relatorio/relatorio_dataset_v2.pdf`.
+- **Artigo** (`docs/artigo/artigo.tex`): escrito sobre a v1 (6 fontes, 120.368 linhas). Falta incluir
+  Olimpíada, PEUL e SP2010, os tetos e os resultados da v2.
 - **`data/variantes/`** foi exportado a partir da v1. A referência agora é a v2 oficial (`data/final/`).
-- **Experimentos antigos** (stopwords, vocabulário compartilhado, remoção de termos de fonte etc.): continuam
-  com os resultados da v1 e só mudam se forem rodados de novo.
 
 ## Reproduzir
 
