@@ -25,11 +25,12 @@ Uso:
     python src/modeling/train_transformer_local.py --completo --batch 16 --grad-accum 2   # GPU de 8 GB
 
 Lê: data/final/textage_pt_{train,val,test}.csv (rodar da raiz do projeto)
-Gera: outputs/results/transformer_<modelo>/relatorio[_smoke].txt e
-      predicoes_teste[_smoke].csv (fonte, rótulo, previsão e probabilidade de menor)
+Gera: outputs/results/transformer_<modelo>/relatorio[_smoke].txt,
+      historico_treino[_smoke].json e predicoes_teste[_smoke].csv (fonte, rótulo, previsão e probabilidade de menor)
 """
 
 import argparse
+import json
 import sys
 import time
 import types
@@ -74,6 +75,16 @@ SMOKE_VAL_N = 500
 SMOKE_EPOCHS = 1
 
 
+def texto_entrada(df: pd.DataFrame, texto: str) -> pd.Series:
+    """
+    "original": coluna "text" (com pontuação e maiúsculas).
+    "normalizado": a mesma entrada dos modelos clássicos — "text_model" (sem pontuação) em minúsculas, como o
+    TfidfVectorizer faz por padrão. Tira a convenção de transcrição de cada fonte (ex.: PEUL transcrito com
+    maiúsculas e pontuação, C-ORAL e SP2010 sem nenhuma), que é uma pista da fonte e não da idade.
+    """
+    return df["text"] if texto == "original" else df["text_model"].astype(str).str.lower()
+
+
 def load_config(path: str = "configs/config.yaml") -> dict:
     with open(path, "r") as f:
         return yaml.safe_load(f)
@@ -111,6 +122,8 @@ def main():
     ap.add_argument("--completo", action="store_true", help="treino completo (desliga o SMOKE_TEST)")
     ap.add_argument("--batch", type=int, default=BATCH_SIZE)
     ap.add_argument("--grad-accum", type=int, default=GRAD_ACCUM_STEPS)
+    ap.add_argument("--texto", choices=["original", "normalizado"], default="original",
+                    help="normalizado = text_model em minúsculas (mesma entrada dos modelos clássicos)")
     ap.add_argument("--epocas-fixas", type=int, default=None,
                     help="número fixo de épocas, sem early stopping (ex.: 3, como até 27/09/2026)")
     a = ap.parse_args()
@@ -147,14 +160,14 @@ def main():
     # tokens, usada no baseline TF-IDF). Decisão de arquitetura já tomada:
     # transformers têm tokenizador próprio e funcionam melhor sem essa
     # limpeza extra.
-    train_ds = TextAgeDataset(train["text"], train["underage"], tokenizer, MAX_LENGTH)
-    val_ds = TextAgeDataset(val["text"], val["underage"], tokenizer, MAX_LENGTH)
-    test_ds = TextAgeDataset(test["text"], test["underage"], tokenizer, MAX_LENGTH)
+    train_ds = TextAgeDataset(texto_entrada(train, a.texto), train["underage"], tokenizer, MAX_LENGTH)
+    val_ds = TextAgeDataset(texto_entrada(val, a.texto), val["underage"], tokenizer, MAX_LENGTH)
+    test_ds = TextAgeDataset(texto_entrada(test, a.texto), test["underage"], tokenizer, MAX_LENGTH)
 
     print("\n🧠 Carregando modelo...")
     model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=2)
 
-    model_slug = MODEL_NAME.split("/")[-1]
+    model_slug = MODEL_NAME.split("/")[-1] + ("_normalizado" if a.texto == "normalizado" else "")
     run_name = f"{model_slug}{'_smoke' if SMOKE_TEST else ''}"
 
     args = TrainingArguments(
@@ -187,6 +200,9 @@ def main():
 
     print("\n🚀 Treinando...")
     trainer.train()
+    # histórico de loss/métricas por passo (curva em scripts/gerar_graficos.py), antes da avaliação final — o
+    # checkpoint guardado é o da melhor época, e o trainer_state dele não tem as épocas seguintes
+    historico = [h for h in trainer.state.log_history if "loss" in h or "eval_loss" in h]
 
     print("\n📊 Avaliando...")
     val_metrics = trainer.evaluate(val_ds)
@@ -228,6 +244,8 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(report_text, encoding="utf-8")
     preds_df.to_csv(out_path.with_name(f"predicoes_teste{'_smoke' if SMOKE_TEST else ''}.csv"), index=False)
+    out_path.with_name(f"historico_treino{'_smoke' if SMOKE_TEST else ''}.json").write_text(
+        json.dumps(historico, indent=1), encoding="utf-8")
     print(f"\n💾 Salvo em '{out_path}' (+ predicoes_teste)")
 
     print(f"\n⏱️  Tempo total: {time.perf_counter() - t0:.1f}s")

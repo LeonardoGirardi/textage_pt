@@ -75,8 +75,8 @@ def estilo(ax, grade_y=True, grade_x=False):
     ax.tick_params(colors=TEXTO2, labelsize=9)
 
 
-def titulo(ax, texto):
-    ax.set_title(texto, loc="left", color=TEXTO, fontsize=11)
+def titulo(ax, texto, pad=6):
+    ax.set_title(texto, loc="left", color=TEXTO, fontsize=11, pad=pad)
 
 
 def rotulos(ax, x=None, y=None):
@@ -704,23 +704,39 @@ def reducao_essay_br():
 
 
 def transformers():
-    states = sorted(Path("outputs/checkpoints").glob("*/checkpoint-*/trainer_state.json"))
-    if not states:
-        print("  ⚠️  pulando transformer: nenhum trainer_state.json em outputs/checkpoints/")
+    # Fonte do histórico: outputs/results/transformer_<modelo>/historico_treino[_smoke].json (gravado pelo
+    # script de treino desde 27/09/2026) ou, se não existir, o trainer_state do checkpoint de maior passo
+    # (que só vai até a melhor época, porque só o melhor checkpoint é guardado).
+    runs = {}
+    for s in sorted(Path("outputs/checkpoints").glob("*/checkpoint-*/trainer_state.json")):
+        run, passo = s.parent.parent.name, int(s.parent.name.split("-")[-1])
+        if run not in runs or passo > runs[run][0]:
+            runs[run] = (passo, s)
+    runs = {r: (s, json.loads(s.read_text())["log_history"]) for r, (_, s) in runs.items()}
+    for s in sorted(RES.glob("transformer_*/historico_treino*.json")):
+        run = s.parent.name.removeprefix("transformer_") + ("_smoke" if "smoke" in s.stem else "")
+        runs[run] = (s, json.loads(s.read_text()))
+    if not runs:
+        print("  ⚠️  pulando transformer: nenhum histórico de treino")
         return
-    ultimo = {}  # um por run: o checkpoint de maior passo
-    for s in states:
-        run = s.parent.parent.name
-        passo = int(s.parent.name.split("-")[-1])
-        if run not in ultimo or passo > ultimo[run][0]:
-            ultimo[run] = (passo, s)
-    for run, (_, s) in ultimo.items():
-        hist = json.loads(s.read_text())["log_history"]
-        tr = [(h["step"], h["loss"]) for h in hist if "loss" in h]
+    for run, (s, hist) in runs.items():
+        # o transformers 5.x registra o loss de treino somado nos passos de acumulação de gradiente
+        # (1º valor ≈ 0,69 × grad_accum); divide para ficar na mesma escala do loss de validação
+        rel = s.parents[2] / "results" / f"transformer_{run.removesuffix('_smoke')}" if "checkpoints" in s.parts \
+            else s.parent
+        rel = rel / f"relatorio{'_smoke' if 'smoke' in run else ''}.txt"
+        m = re.search(r"grad_accum=(\d+)", rel.read_text(encoding="utf-8")) if rel.exists() else None
+        accum = int(m.group(1)) if m else 1
+        tr = [(h["step"], h["loss"] / accum) for h in hist if "loss" in h]
         ev = [(h["step"], h["eval_loss"], h.get("eval_accuracy"), h.get("eval_f1_macro")) for h in hist if "eval_loss" in h]
         pasta = f"transformer_{run}"
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.2))
-        if tr:
+        if len(tr) > 50:  # treino completo: linha fina + média móvel de 20 registros (200 passos)
+            passos, perdas = zip(*tr)
+            ax1.plot(passos, perdas, color=AZUL, linewidth=0.8, alpha=0.35)
+            ax1.plot(passos, pd.Series(perdas).rolling(20, min_periods=1).mean(), color=AZUL, linewidth=2,
+                     label="Loss de treino (média móvel)")
+        elif tr:
             ax1.plot(*zip(*tr), color=AZUL, linewidth=2, marker="o", markersize=5, label="Loss de treino")
         if ev:
             ax1.plot([e[0] for e in ev], [e[1] for e in ev], color=LARANJA, linewidth=2, marker="o", markersize=7, label="Loss de validação")
@@ -739,8 +755,122 @@ def transformers():
         titulo(ax1, f"{run}: loss{aviso}")
         titulo(ax2, "Validação ao fim de cada época")
         salvar(fig, pasta, "loss_e_metricas")
-        INDICE[pasta] = (f"Transformer ({run}): loss de treino por passo, loss e métricas de validação por época "
-                         f"(lido de {s.parent}).")
+        INDICE[pasta] = (f"Transformer ({run}): loss de treino por passo (dividido por grad_accum={accum}), loss e "
+                         f"métricas de validação por época (lido de {s}).")
+
+
+def transformer_teste_e_loso():
+    """BERTimbau (texto original e normalizado) x modelos clássicos: acerto no teste por fonte e LOSO."""
+    d = RES / "transformer_bert-base-portuguese-cased"
+    dn = RES / "transformer_bert-base-portuguese-cased_normalizado"
+    p_cl = RES / "dataset_oficial/v2.csv"
+    if not existe(d / "loso.csv", d / "predicoes_teste.csv", p_cl):
+        return
+    cl = pd.read_csv(p_cl, index_col=0)
+    # "original" = coluna text (com pontuação e maiúsculas); "normalizado" = text_model em minúsculas, a mesma
+    # entrada dos modelos clássicos (sem as convenções de transcrição de cada fonte)
+    versoes = {"original": d}
+    if (dn / "loso.csv").exists() and (dn / "predicoes_teste.csv").exists():
+        versoes["normalizado"] = dn
+    loso = {v: pd.read_csv(p / "loso.csv").set_index("fonte") for v, p in versoes.items()}
+    pred = {v: pd.read_csv(p / "predicoes_teste.csv") for v, p in versoes.items()}
+    fontes = [f for f in FONTES if f in loso["original"].index]
+    CINZA_CL = "#a3a29c"
+    NOME = {"original": "BERTimbau, texto original", "normalizado": "BERTimbau, texto normalizado"}
+
+    def marca(ax, x, y, versao, cor, s=70, label=None):
+        """Original = anel vazado; normalizado = ponto cheio (a comparação justa com os clássicos)."""
+        if versao == "original" and len(versoes) > 1:
+            ax.scatter(x, y, s=s, facecolor=SUPERFICIE, edgecolor=cor, linewidth=1.8, zorder=3, label=label)
+        else:
+            ax.scatter(x, y, s=s, color=cor, edgecolor=SUPERFICIE, linewidth=1.5, zorder=4, label=label)
+
+    def pontos(ax, classicos: pd.DataFrame, bert: dict):
+        """Uma linha por fonte: os 4 clássicos em cinza (faixa = mín–máx) e o BERTimbau em azul; o rótulo de
+        valor vai no BERTimbau normalizado (ou no original, se só ele existir)."""
+        rotulado = "normalizado" if "normalizado" in bert else "original"
+        idx = bert["original"].index
+        y = np.arange(len(idx))[::-1]
+        for i, (f, yi) in enumerate(zip(idx, y)):
+            v = classicos.loc[f]
+            ax.plot([v.min(), v.max()], [yi, yi], color=GRADE, linewidth=6, solid_capstyle="round", zorder=1)
+            ax.scatter(v.values, [yi] * len(v), s=36, color=CINZA_CL, edgecolor=SUPERFICIE, linewidth=1, zorder=2,
+                       label="Modelos clássicos (NB, LR, SVM, RF)" if i == 0 else None)
+            if len(bert) > 1:
+                ax.plot([bert["original"][f], bert["normalizado"][f]], [yi, yi], color=AZUL, alpha=0.35,
+                        linewidth=1.2, zorder=2)
+            for versao, serie in bert.items():
+                marca(ax, [serie[f]], [yi], versao, AZUL, label=NOME[versao] if i == 0 else None)
+            b = bert[rotulado][f]
+            outros = [v.min(), v.max()] + [s[f] for s in bert.values()]
+            txt = f"{b:.2f}".replace(".", ",")
+            if b >= max(outros):
+                ax.text(b + 0.025, yi, txt, va="center", ha="left", fontsize=8, color=TEXTO)
+            elif b <= min(outros):
+                ax.text(b - 0.025, yi, txt, va="center", ha="right", fontsize=8, color=TEXTO)
+            else:  # no meio dos outros pontos: acima, para não cobrir nada
+                ax.text(b, yi + 0.28, txt, va="bottom", ha="center", fontsize=8, color=TEXTO)
+        ax.set_yticks(y, [CURTO.get(f, f) for f in idx])
+        ax.axvline(0.5, color=TEXTO2, linewidth=1, linestyle=(0, (3, 3)), zorder=0)
+        ax.set_xlim(0, 1.05)
+        estilo(ax, grade_y=False, grade_x=True)
+
+    def legenda_acima(ax):
+        ax.legend(frameon=False, fontsize=9, labelcolor=TEXTO, loc="lower center", bbox_to_anchor=(0.5, 1.0),
+                  ncols=len(versoes) + 1)
+
+    # 1) LOSO por fonte + média
+    classicos = cl[[f"loso_{f}" for f in fontes]].T.set_axis(fontes)
+    classicos.loc["Média (9 fontes)"] = classicos.mean()
+    bert = {}
+    for v, t in loso.items():
+        bert[v] = t["acerto"].reindex(fontes)
+        bert[v].loc["Média (9 fontes)"] = bert[v].mean()
+    fig, ax = plt.subplots(figsize=(10, 5.4))
+    pontos(ax, classicos, bert)
+    ax.axhline(0.5, color=GRADE, linewidth=1)
+    legenda_acima(ax)
+    rotulos(ax, x="Acerto na fonte que saiu do treino (validação)")
+    titulo(ax, "Leave-one-source-out: BERTimbau x modelos clássicos (tracejado = 0,5; rótulo = texto normalizado)",
+           pad=30)
+    salvar(fig, "transformer_bert-base-portuguese-cased", "loso_vs_classicos")
+
+    # 2) LOSO do BERTimbau: % previsto menor x % real de menores na fonte que saiu
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    y = np.arange(len(fontes))[::-1]
+    for f, yi in zip(fontes, y):
+        real = loso["original"].loc[f, "pct_menor_val"]
+        prev = {v: t.loc[f, "pct_previsto_menor"] for v, t in loso.items()}
+        ax.plot([min(real, *prev.values()), max(real, *prev.values())], [yi, yi], color=GRADE, linewidth=2, zorder=1)
+        ax.scatter([real], [yi], s=60, color=TEXTO2, zorder=2, marker="|", linewidths=2.5)
+        for v, x in prev.items():
+            marca(ax, [x], [yi], v, LARANJA, s=60)
+    ax.scatter([], [], color=TEXTO2, marker="|", s=60, linewidths=2.5, label="% real de menores na fonte")
+    for v in versoes:
+        marca(ax, [], [], v, LARANJA, s=60, label=f"% previsto como menor ({v})")
+    ax.set_yticks(y, [CURTO.get(f, f) for f in fontes])
+    ax.set_xlim(-0.03, 1.03)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    estilo(ax, grade_y=False, grade_x=True)
+    legenda_acima(ax)
+    titulo(ax, "LOSO do BERTimbau: % previsto como menor x % real na fonte que saiu do treino", pad=30)
+    salvar(fig, "transformer_bert-base-portuguese-cased", "loso_previsto_vs_real")
+
+    # 3) acerto no teste por fonte (todas as fontes no treino)
+    bert_t = {v: (p["pred"] == p["underage"]).groupby(p["source"]).mean().reindex(fontes) for v, p in pred.items()}
+    classicos_t = cl[[f"teste_{f}" for f in fontes]].T.set_axis(fontes)
+    fig, ax = plt.subplots(figsize=(10, 5))
+    pontos(ax, classicos_t, bert_t)
+    legenda_acima(ax)
+    rotulos(ax, x="Acerto no teste (todas as fontes no treino)")
+    titulo(ax, "Acerto no teste por fonte: BERTimbau x modelos clássicos (tracejado = 0,5; rótulo = texto normalizado)",
+           pad=30)
+    salvar(fig, "transformer_bert-base-portuguese-cased", "teste_por_fonte_vs_classicos")
+    INDICE["transformer_bert-base-portuguese-cased"] = (
+        "Transformer (BERTimbau, treino completo na v2): curva de loss e métricas por época; acerto no teste por "
+        "fonte e leave-one-source-out comparados com NB, LR, SVM e RF (outputs/results/dataset_oficial/v2.csv), "
+        "com o texto original (anel) e normalizado como a entrada dos clássicos (ponto cheio); % previsto menor x "
+        "% real no LOSO.")
 
 
 # ============================== dataset ==============================
@@ -1179,7 +1309,8 @@ def main():
               comparacao_algoritmos_tfidf, curvas_aprendizado, varredura_max_features, remover_termos_de_fonte,
               vocab_compartilhado, ordem_palavras_embaralhada, idade_real_dentro_da_fonte, fala_informal,
               peso_b2w_menor, stopwords, sem_essay_br, reducao_essay_br, transformers, fontes_novas,
-              olimpiada_sem_essay_br, dataset_oficial, tetos, tetos_seeds]:
+              olimpiada_sem_essay_br, dataset_oficial, tetos, tetos_seeds,
+              transformer_teste_e_loso]:
         print(f"▶ {f.__name__}")
         f()
     escrever_indice()

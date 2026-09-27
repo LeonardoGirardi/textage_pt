@@ -16,8 +16,11 @@ parar no meio, basta rodar de novo que ele pula as fontes já feitas.
 Uso (da raiz do projeto; no desktop, pelo Python do Windows com ROCm):
     python scripts/loso_transformer.py
     python scripts/loso_transformer.py --fontes PEUL-1980 "Discurso & Gramática"
+    python scripts/loso_transformer.py --texto normalizado   # mesma entrada dos modelos clássicos
 
-Gera: outputs/results/transformer_<modelo>/loso.{csv,txt}
+Gera: outputs/results/transformer_<modelo>[_normalizado]/loso.{csv,txt}
+      acerto = acerto na validação da fonte que saiu (mesma métrica dos clássicos);
+      acerto_balanceado = média do acerto em cada classe (só nas fontes com as duas classes)
 """
 
 import argparse
@@ -26,6 +29,7 @@ import time
 from pathlib import Path
 
 import pandas as pd
+from sklearn.metrics import balanced_accuracy_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import src.modeling.train_transformer_local as ttl  # noqa: E402  (aplica o ajuste de torch.distributed do ROCm)
@@ -40,10 +44,11 @@ def main():
     ap.add_argument("--fontes", nargs="+", default=TODAS_FONTES)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--grad-accum", type=int, default=2)
+    ap.add_argument("--texto", choices=["original", "normalizado"], default="original")
     a = ap.parse_args()
 
     t0 = time.perf_counter()
-    slug = ttl.MODEL_NAME.split("/")[-1]
+    slug = ttl.MODEL_NAME.split("/")[-1] + ("_normalizado" if a.texto == "normalizado" else "")
     out_dir = Path(f"outputs/results/transformer_{slug}")
     out_dir.mkdir(parents=True, exist_ok=True)
     csv = out_dir / "loso.csv"
@@ -77,14 +82,15 @@ def main():
             report_to="none",
         )
         trainer = Trainer(model=model, args=args,
-                          train_dataset=ttl.TextAgeDataset(tr["text"], tr["underage"], tokenizer, ttl.MAX_LENGTH))
+                          train_dataset=ttl.TextAgeDataset(ttl.texto_entrada(tr, a.texto), tr["underage"], tokenizer, ttl.MAX_LENGTH))
         trainer.train()
 
-        pred = trainer.predict(ttl.TextAgeDataset(va["text"], va["underage"], tokenizer, ttl.MAX_LENGTH))
+        pred = trainer.predict(ttl.TextAgeDataset(ttl.texto_entrada(va, a.texto), va["underage"], tokenizer, ttl.MAX_LENGTH))
         y_pred = pred.predictions.argmax(-1)
         y = va["underage"].astype(int).to_numpy()
         linha = {"fonte": fonte, "n_val": len(va), "pct_menor_val": y.mean(),
-                 "acerto": float((y_pred == y).mean()), "pct_previsto_menor": float(y_pred.mean())}
+                 "acerto": float((y_pred == y).mean()), "pct_previsto_menor": float(y_pred.mean()),
+                 "acerto_balanceado": float(balanced_accuracy_score(y, y_pred)) if 0 < y.mean() < 1 else None}
         feitos = pd.concat([feitos, pd.DataFrame([linha])], ignore_index=True)
         feitos.to_csv(csv, index=False)
         print(f"  ✅ {fonte}: LOSO = {linha['acerto']:.3f} ({time.perf_counter() - t0:.0f}s)", flush=True)
@@ -92,8 +98,9 @@ def main():
         ttl.torch.cuda.empty_cache()
 
     res = feitos.set_index("fonte").reindex([f for f in TODAS_FONTES if f in set(feitos["fonte"])])
+    res = res.apply(pd.to_numeric)  # acerto_balanceado vazio nas fontes de uma classe só deixa a coluna como object
     originais = [f for f in FONTES_V1 if f in res.index]
-    rel = [f"LOSO no transformer ({ttl.MODEL_NAME}), {EPOCAS} época por rodada; acerto na validação da fonte "
+    rel = [f"LOSO no transformer ({ttl.MODEL_NAME}, texto {a.texto}), {EPOCAS} época por rodada; acerto na validação da fonte "
            "que saiu do treino (mesmo protocolo de scripts/avaliar_dataset_oficial.py)", "",
            res.to_string(float_format="%.3f"), "",
            f"média nas {len(res)} fontes: {res['acerto'].mean():.3f}",
