@@ -47,7 +47,7 @@ def main():
     # embaralha as duas classes juntas, pra não vir em dois blocos separados
     amostra_final = amostra_final.sample(frac=1, random_state=SEED).reset_index(drop=True)
 
-    cols = ["text", "underage", "source", "age", "language"]
+    cols = ["text", "underage", "source"]
     cols = [c for c in cols if c in amostra_final.columns]
 
     out_path = Path("outputs/results/dataset/amostra_orientador_500_por_classe.csv")

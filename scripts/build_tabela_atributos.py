@@ -11,8 +11,7 @@ atualizar este script manualmente:
   - outputs/results/dataset/relatorio_limpeza.json    (seção "Limpeza" — gerado por
     src/exploration/build_and_explore.py)
   - data/final/textage_pt_splits.csv                  (seção "Split")
-  - outputs/results/dataset/correlacao_idade_{childes_pt,b2w_reviews}.csv,
-    correlacao_classe_underage.csv,
+  - outputs/results/dataset/correlacao_classe_underage.csv,
     atributos_redundantes.csv                         (gerados por
     src/features/evaluate_features.py)
 
@@ -173,8 +172,6 @@ def carregar_splits() -> pd.DataFrame:
 
 def carregar_correlacoes() -> dict:
     return {
-        "childes_pt": pd.read_csv(_require(RESULTS_DIR / "correlacao_idade_childes_pt.csv")).set_index("atributo"),
-        "b2w_reviews": pd.read_csv(_require(RESULTS_DIR / "correlacao_idade_b2w_reviews.csv")).set_index("atributo"),
         "classe": pd.read_csv(_require(RESULTS_DIR / "correlacao_classe_underage.csv")).set_index("atributo"),
     }
 
@@ -206,20 +203,12 @@ def sheet_resumo(wb, df: pd.DataFrame):
     total = len(df)
     n_menor = int(df["underage"].sum())
     n_maior = total - n_menor
-    com_idade = df["age"].notna().sum()
-    idade_num = pd.to_numeric(df.loc[df["age"].notna(), "age"], errors="coerce").dropna()
 
     geral = [
         ("Total de entradas", total),
         ("Menor de idade (<18)", f"{n_menor:,} ({n_menor/total*100:.1f}%)"),
         ("Maior de idade (≥18)", f"{n_maior:,} ({n_maior/total*100:.1f}%)"),
         ("Razão adultos/menores", f"{n_maior/n_menor:.1f}x" if n_menor else "n/d"),
-        ("Entradas com idade individual anotada", f"{com_idade:,} ({com_idade/total*100:.1f}%)"),
-        (
-            "Faixa etária (fontes com idade)",
-            f"{int(idade_num.min())}–{int(idade_num.max())} anos" if not idade_num.empty else "n/d",
-        ),
-        ("Idade média (fontes com idade)", f"{idade_num.mean():.1f} anos" if not idade_num.empty else "n/d"),
     ]
     r = 5
     for label, val in geral:
@@ -345,8 +334,6 @@ def sheet_limpeza_split(wb, clean_report: dict, splits: pd.DataFrame):
 def sheet_atributos(wb, correlacoes: dict, redundancia: pd.DataFrame):
     ws = wb.create_sheet("Atributos - Avaliação")
     hoje = datetime.date.today().strftime("%d/%m/%Y")
-    n_childes = int(correlacoes["childes_pt"]["n"].max()) if not correlacoes["childes_pt"].empty else 0
-    n_b2w = int(correlacoes["b2w_reviews"]["n"].max()) if not correlacoes["b2w_reviews"].empty else 0
     n_classe = int(correlacoes["classe"]["n"].max()) if not correlacoes["classe"].empty else 0
 
     ws["A1"] = f"Avaliação dos {len(ATRIBUTOS_META)} atributos linguísticos"
@@ -359,8 +346,6 @@ def sheet_atributos(wb, correlacoes: dict, redundancia: pd.DataFrame):
 
     headers = [
         "Atributo", "Categoria", "Fundamentação (literatura)",
-        f"r Pearson - Idade real (CHILDES-PT, n={n_childes})", "r Spearman - Idade real (CHILDES-PT)",
-        f"r Pearson - Idade real (B2W-Reviews, n={n_b2w})", "r Spearman - Idade real (B2W-Reviews)",
         f"r Pearson - Classe (menor=1/maior=0, n={n_classe})", "r Spearman - Classe",
         "Redundante com (|r| >= 0,80)", "Observações",
     ]
@@ -382,10 +367,6 @@ def sheet_atributos(wb, correlacoes: dict, redundancia: pd.DataFrame):
     for atributo, (categoria, fundamentacao, observacao) in ATRIBUTOS_META.items():
         rows.append((
             atributo, categoria, fundamentacao,
-            _r(correlacoes["childes_pt"], atributo, "pearson_r"),
-            _r(correlacoes["childes_pt"], atributo, "spearman_r"),
-            _r(correlacoes["b2w_reviews"], atributo, "pearson_r"),
-            _r(correlacoes["b2w_reviews"], atributo, "spearman_r"),
             _r(correlacoes["classe"], atributo, "pearson_r"),
             _r(correlacoes["classe"], atributo, "spearman_r"),
             "; ".join(redundante_com.get(atributo, [])),
@@ -404,12 +385,12 @@ def sheet_atributos(wb, correlacoes: dict, redundancia: pd.DataFrame):
             c = ws.cell(row=r, column=j, value=val)
             c.font = CELL_FONT
             c.border = BORDER
-            if j in (4, 5, 6, 7, 8, 9):
+            if j in (4, 5):
                 c.number_format = "0.0000"
                 c.alignment = RIGHT
             else:
                 c.alignment = WRAP
-    widths = [24, 20, 42, 15, 13, 16, 13, 16, 13, 26, 46]
+    widths = [24, 20, 42, 16, 13, 26, 46]
     for j, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(j)].width = w
     ws.freeze_panes = "A5"
@@ -437,9 +418,6 @@ def sheet_legenda(wb):
     ws["A1"].font = TITLE_FONT
 
     linhas = [
-        ("", CELL_FONT),
-        ("Testes de correlação com idade real (CHILDES-PT e B2W-Reviews)", LABEL_FONT),
-        ("Correlação (Pearson e Spearman) entre cada atributo e a idade real, calculada SEPARADAMENTE dentro de cada fonte que tem idade individualmente variável. Essay-BR e Redações do 5º ano ficam de fora: idade fixa por fonte inteira (15 e 10 anos), sem variância para correlacionar.", CELL_FONT),
         ("", CELL_FONT),
         ("Teste de correlação com a classe", LABEL_FONT),
         ("Correlação point-biserial (Pearson entre variável contínua e binária) entre cada atributo e a classe underage (menor=1, maior=0), sobre o dataset inteiro (todas as fontes).", CELL_FONT),

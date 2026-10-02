@@ -4,7 +4,10 @@ src/exploration/build_and_explore.py
 Consolida todas as fontes processadas no dataset final TextAge-PT,
 aplica a limpeza da seção 6.3 e realiza análise exploratória completa.
 
-Schema da Tabela 1 (seção 6.5): text, underage, age, source, language.
+Schema da Tabela 1 (seção 6.5): text, underage, source. A idade (age) dos
+arquivos processados só é usada na limpeza (validação de idade) e sai antes
+de salvar: 4 das 9 fontes não têm idade exata, então o dataset trabalha só
+com o rótulo binário underage.
 Fontes da seção 6.1: CHILDES-PT, Essay-BR, Redações 5º ano, B2W-Reviews01.
 
 Também extrai atributos linguísticos/estilométricos (src/features/), pedidos
@@ -93,17 +96,17 @@ def build_dataset(config: dict) -> pd.DataFrame:
 
     df_final = pd.concat(dfs, ignore_index=True)
 
-    # Garante schema da Tabela 1: text, underage, age, source, language
+    # Garante schema da Tabela 1: text, underage, source
     # + group_id (metadado interno de agrupamento por autor/documento/sessão,
     # usado apenas pelo split treino/val/teste — não faz parte da Tabela 1
-    # publicada; ver save_dataset() e src/modeling/split_data.py).
-    schema_cols = ["text", "underage", "age", "source", "language", "group_id"]
+    # publicada; ver save_dataset() e src/modeling/split_data.py)
+    # + age (só até a validação de idade da limpeza; removida no main).
+    schema_cols = ["text", "underage", "age", "source", "group_id"]
     for col in schema_cols:
         if col not in df_final.columns:
             df_final[col] = None
     df_final = df_final[schema_cols]
 
-    df_final["language"] = df_final["language"].fillna("pt-BR")
     df_final["underage"] = df_final["underage"].astype(bool)
 
     # Aplica labels amigáveis para gráficos e análises
@@ -207,25 +210,14 @@ def eda(df: pd.DataFrame):
     source_counts["% do total"] = (source_counts["Total"] / total * 100).round(1)
     print(source_counts.sort_values("Total", ascending=False).to_string())
 
-    # ---------- 3. Distribuição de idades ----------
-    df_com_idade = df[df["age"].notna()].copy()
-    df_com_idade["age"] = pd.to_numeric(df_com_idade["age"], errors="coerce")
-    df_com_idade = df_com_idade[df_com_idade["age"].notna()]
-
-    print(f"\n📊 DISTRIBUIÇÃO DE IDADES (fontes com idade)")
-    print(f"  Entradas com idade   : {len(df_com_idade):,} ({len(df_com_idade)/total*100:.1f}%)")
-    if not df_com_idade.empty:
-        print(f"  Faixa etária         : {int(df_com_idade['age'].min())}–{int(df_com_idade['age'].max())} anos")
-        print(f"  Média                : {df_com_idade['age'].mean():.1f} anos")
-
-    # ---------- 4. Comprimento ----------
+    # ---------- 3. Comprimento ----------
     df["n_words"] = df["text"].str.split().str.len()
     print(f"\n📏 COMPRIMENTO DAS ENTRADAS (palavras)")
     stats = df.groupby("underage")["n_words"].describe().round(1)
     stats.index = ["Maior (≥18)", "Menor (<18)"]
     print(stats[["mean", "std", "min", "50%", "max"]].to_string())
 
-    # ---------- 5. Vocabulário ----------
+    # ---------- 4. Vocabulário ----------
     print(f"\n📝 VOCABULÁRIO")
     for label, tag in [(True, "Menor (<18)"), (False, "Maior (≥18)")]:
         subset = df[df["underage"] == label]["text"]
@@ -318,6 +310,10 @@ if __name__ == "__main__":
     df = apply_source_caps(df, config)
     clean_report["apos_tetos_por_fonte"] = len(df)
 
+    # A idade só servia à validação da limpeza; daqui em diante o dataset
+    # trabalha só com o rótulo binário underage.
+    df = df.drop(columns=["age"])
+
     # Persiste o relatório de limpeza — antes só ia pro console e se perdia
     # a cada rerun (build_tabela_atributos.py, por exemplo, tinha os números
     # fixos de uma execução específica porque não havia de onde lê-los).
@@ -351,7 +347,7 @@ if __name__ == "__main__":
         ]
         sample = pd.concat(_samples, ignore_index=True) if _samples else discarded_lang.iloc[0:0]
         sample_path = diag_dir / "amostra_descartadas_idioma.csv"
-        sample[["text", "source", "age"]].to_csv(sample_path, index=False)
+        sample[["text", "source"]].to_csv(sample_path, index=False)
         print(f"\n🔎 Amostra de entradas descartadas por idioma salva em '{sample_path}' "
               f"(para auditoria — confira se são realmente não-português)")
 

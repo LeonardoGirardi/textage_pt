@@ -5,30 +5,18 @@ Avalia os atributos linguísticos extraídos por src/features/extract_features.p
 ANTES de decidir quais entram no modelo — pedido do orientador ("encontrar o
 máximo de atributos possíveis, e avaliar o que nos serve e o que não").
 
-Três análises:
+Duas análises:
 
-  1. Correlação com IDADE REAL, calculada SEPARADAMENTE dentro de cada fonte
-     que tem idade individualmente variável (CHILDES-PT: 0-9 anos;
-     B2W-Reviews: 8-110 anos; Discurso & Gramática: 6-42 anos). Essencial: correlacionar direto com a classe
-     (underage) misturando todas as fontes mediria o confundimento
-     classe-fonte já documentado (cada fonte é 100% de uma classe), não o
-     efeito da idade em si. Calculando DENTRO de uma única fonte — onde a
-     fonte é constante — qualquer correlação encontrada não pode vir desse
-     confundimento: é evidência mais forte de que o atributo reflete idade
-     de fato, não só "de que fonte veio o texto".
-     Essay-BR e Redações do 5º ano ficam de fora desta análise: têm um único
-     valor de idade por fonte (15 e 10 anos), sem variância para correlacionar.
-  2. Matriz de correlação FEATURE x FEATURE (redundância), sobre o dataset
+  1. Matriz de correlação FEATURE x FEATURE (redundância), sobre o dataset
      inteiro: atributos muito correlacionados entre si (ex.: os índices de
      Flesch são combinação linear de avg_sentence_length e
      avg_syllables_per_word) carregam pouca informação nova — não há razão
      para manter os dois num modelo.
-  3. Correlação direta com a CLASSE (underage), sobre o dataset inteiro —
-     complementa a análise 1 respondendo uma pergunta diferente: não "isso
-     reflete idade de fato?", mas "isso ajuda a separar menor de maior
-     NESTE dataset?" (relevante pra performance do baseline, mesmo quando
-     o atributo capturar gênero textual em vez de idade). Ver docstring de
-     correlacao_com_classe() para a leitura correta desse número.
+  2. Correlação direta com a CLASSE (underage), sobre o dataset inteiro:
+     "isso ajuda a separar menor de maior NESTE dataset?" (relevante pra
+     performance do baseline, mesmo quando o atributo capturar gênero
+     textual em vez de idade). Ver docstring de correlacao_com_classe()
+     para a leitura correta desse número.
 
 Pré-requisito: rodar antes src/exploration/build_and_explore.py, que gera
 data/final/textage_pt_prepared.parquet (dataset limpo + group_id + todos os
@@ -36,9 +24,6 @@ atributos de src/features/extract_features.py).
 
 Saídas em outputs/results/dataset/ (diagnóstico do dataset, não depende de
 qual classificador é treinado em cima):
-  - correlacao_idade_childes_pt.csv
-  - correlacao_idade_b2w_reviews.csv
-  - correlacao_idade_discurso_gramatica.csv
   - matriz_correlacao_atributos.csv
   - atributos_redundantes.csv (só os pares acima do limiar)
   - correlacao_classe_underage.csv
@@ -46,12 +31,9 @@ Gráficos: scripts/gerar_graficos.py lê esses CSVs e desenha em
 outputs/plots/dataset/.
 
 Leitura dos resultados: correlação aqui é EVIDÊNCIA, não decisão automática.
-Um atributo com |r| baixo dentro de cada fonte não necessariamente é inútil
-(pode ter relação não-linear, ou só discriminar em conjunto com outros —
-é por isso que o teste real de utilidade vem depois, na performance do
-modelo). Mas um atributo com |r| ~0 nas duas fontes E que só parecia
-"discriminar idade" na comparação por classe (feature_eda) é bom candidato
-a artefato do confundimento classe-fonte, não sinal de idade real.
+Um atributo com |r| baixo não necessariamente é inútil (pode ter relação
+não-linear, ou só discriminar em conjunto com outros — é por isso que o
+teste real de utilidade vem depois, na performance do modelo).
 """
 
 from __future__ import annotations
@@ -65,18 +47,6 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.features.extract_features import FEATURE_COLUMNS  # noqa: E402
 
-
-# Fontes com idade individualmente variável (ver docstring acima) — as
-# outras duas (Essay-BR, Redações do 5º ano) têm uma idade fixa por fonte
-# inteira. Chave = rótulo como aparece na coluna "source" do dataset
-# preparado (build_dataset() já mapeia o id bruto pro rótulo de exibição
-# via SOURCE_LABELS antes de salvar — usar o id bruto aqui não bateria com
-# nada e o filtro ficaria sempre vazio). Valor = slug pra nome de arquivo.
-_SOURCES_COM_IDADE_VARIAVEL = {
-    "CHILDES-PT": "childes_pt",
-    "B2W-Reviews": "b2w_reviews",
-    "Discurso & Gramática": "discurso_gramatica",
-}
 
 # Limiar para reportar um par de atributos como redundante
 _REDUNDANCY_THRESHOLD = 0.8
@@ -95,60 +65,6 @@ def _prep_numeric(df: pd.DataFrame, cols: list) -> pd.DataFrame:
         s = s.astype(float) if s.dtype == bool else pd.to_numeric(s, errors="coerce")
         out[c] = s
     return out
-
-
-def correlacao_com_idade(
-    df: pd.DataFrame,
-    results_dir: str = "outputs/results/dataset",
-) -> dict:
-    """
-    Para cada fonte com idade individualmente variável, correlaciona
-    (Pearson e Spearman) cada atributo numérico com a idade real dentro
-    daquela fonte. Retorna {fonte: DataFrame ordenado por |pearson_r| desc}.
-    """
-    Path(results_dir).mkdir(parents=True, exist_ok=True)
-
-    resultados = {}
-    for label, slug in _SOURCES_COM_IDADE_VARIAVEL.items():
-        subset = df[df["source"] == label].copy()
-        subset["age"] = pd.to_numeric(subset["age"], errors="coerce")
-        subset = subset[subset["age"].notna()]
-        if subset.empty or subset["age"].nunique() < 2:
-            print(f"  ⚠️  '{label}': sem variação de idade suficiente — pulando.")
-            continue
-
-        feats = _prep_numeric(subset, FEATURE_COLUMNS)
-        rows = []
-        for col in feats.columns:
-            pair = pd.concat([feats[col], subset["age"]], axis=1).dropna()
-            pair.columns = [col, "age"]
-            if len(pair) < _MIN_N or pair[col].nunique() < 2:
-                continue
-            rows.append({
-                "atributo": col,
-                "n": len(pair),
-                "pearson_r": pair[col].corr(pair["age"], method="pearson"),
-                "spearman_r": pair[col].corr(pair["age"], method="spearman"),
-            })
-
-        if not rows:
-            print(f"  ⚠️  '{label}': nenhum atributo com dados suficientes (n>={_MIN_N}) — pulando.")
-            continue
-
-        result_df = pd.DataFrame(rows).sort_values(
-            by="pearson_r", key=lambda s: s.abs(), ascending=False
-        ).reset_index(drop=True)
-
-        out_csv = Path(results_dir) / f"correlacao_idade_{slug}.csv"
-        result_df.to_csv(out_csv, index=False)
-        print(f"\n📈 Correlação com idade real — {label} ({len(result_df)} atributos avaliados)")
-        print(result_df.head(15).to_string(index=False))
-        print(f"  💾 {out_csv}")
-
-
-        resultados[slug] = result_df
-
-    return resultados
 
 
 def matriz_redundancia(
@@ -205,20 +121,15 @@ def correlacao_com_classe(
     (= Pearson entre uma variável contínua e uma binária 0/1: menor=1,
     maior=0). É a versão numérica da tabela de médias por classe já vista
     em feature_eda() (build_and_explore.py), só que expressa como
-    correlação, pra ficar comparável em magnitude com as correlações
-    por fonte de correlacao_com_idade().
+    correlação.
 
-    IMPORTANTE — isso responde uma pergunta DIFERENTE da correlação por
-    fonte: aqui é "o atributo ajuda a separar menor de maior NESTE
-    dataset?" (relevante pra performance do classificador), não "o
+    IMPORTANTE — isso responde "o atributo ajuda a separar menor de maior
+    NESTE dataset?" (relevante pra performance do classificador), não "o
     atributo reflete idade de fato?" (relevante pra validade do achado).
-    Como underage é 100% colineado com source (cada fonte é só uma
-    classe), um atributo pode ter |r| alto aqui só por capturar gênero
-    textual — é esperado que vários atributos tenham |r| bem maior aqui
-    do que dentro de qualquer fonte isolada, e isso não é contradição:
-    é exatamente o confundimento classe/fonte já documentado, só que
-    quantificado. Os dois números lado a lado (este + correlacao_com_idade)
-    são o retrato mais completo de cada atributo.
+    Como underage é quase colineado com source (a maioria das fontes é de
+    uma classe só), um atributo pode ter |r| alto aqui só por capturar
+    gênero textual: é o confundimento classe/fonte já documentado, só que
+    quantificado.
     """
     Path(results_dir).mkdir(parents=True, exist_ok=True)
 
@@ -266,7 +177,6 @@ if __name__ == "__main__":
     df = pd.read_parquet(prepared_path)
     print(f"  {len(df):,} linhas")
 
-    correlacao_com_idade(df)
     matriz_redundancia(df)
     correlacao_com_classe(df)
 

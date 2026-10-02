@@ -91,7 +91,7 @@ def main():
     print(f"🎯 Confiança média do modelo nos ACERTOS: {acertos['confianca'].mean():.3f}")
     print("   (confiança = probabilidade que o Naive Bayes deu pra classe que ele escolheu)")
 
-    amostra_cols = ["text", "source", "age", "underage", "previsto", "confianca"]
+    amostra_cols = ["text", "source", "underage", "previsto", "confianca"]
     amostra_cols = [c for c in amostra_cols if c in erros.columns]
     n_amostra = min(30, len(erros))
     amostra = erros.sample(n_amostra, random_state=42)
@@ -103,7 +103,7 @@ def main():
         prev = "menor" if row["previsto"] == 1 else "maior"
         print(f"  [{row['source']:20s}] real={real:5s} previsto={prev:5s} conf={row['confianca']:.2f} | {texto_curto}")
 
-    out_cols = ["text", "text_model", "source", "age", "underage", "previsto", "confianca"]
+    out_cols = ["text", "text_model", "source", "underage", "previsto", "confianca"]
     out_cols = [c for c in out_cols if c in erros.columns]
     out_path = Path("outputs/results/tfidf_naive_bayes/erros_baseline_validacao.csv")
     out_path.parent.mkdir(parents=True, exist_ok=True)

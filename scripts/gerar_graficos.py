@@ -953,24 +953,6 @@ def dataset():
     titulo(ax2, "Comprimento por fonte (cor = classe da fonte)")
     salvar(fig, pasta, "02_comprimento")
 
-    # 03 — idades
-    d = df.assign(age=pd.to_numeric(df["age"], errors="coerce")).dropna(subset=["age"])
-    d = d[d["age"] <= 80]
-    fontes_idade = ", ".join(sorted(d["source"].unique()))
-    fig, ax = plt.subplots(figsize=(11, 4))
-    for c in ["menor", "maior"]:
-        v = d.loc[d["classe"] == c, "age"]
-        ax.hist(v, bins=np.arange(0.5, 81.5, 1), color=COR_CLASSE[c], label=f"{c.capitalize()} de idade",
-                edgecolor=SUPERFICIE, linewidth=0.5)
-    ax.axvline(17.5, color=TEXTO2, linestyle=":", linewidth=1)
-    ax.text(18, ax.get_ylim()[1] * 0.95, " 18 anos", color=TEXTO2, fontsize=8, va="top")
-    ax.set_xticks(range(0, 81, 5))
-    estilo(ax)
-    rotulos(ax, "Idade (anos; > 80 omitido)", "Nº de textos")
-    titulo(ax, f"Distribuição de idade: só fontes com idade anotada ({fontes_idade})")
-    legenda(ax, loc="upper right")
-    salvar(fig, pasta, "03_idades")
-
     # 04 — palavras mais características de cada classe (log-odds, suavizado)
     from sklearn.feature_extraction.text import CountVectorizer
     amostra = df.groupby("classe", group_keys=False).sample(n=min(20_000, df["classe"].value_counts().min()),
@@ -1026,21 +1008,6 @@ def dataset():
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     salvar(fig, pasta, "06_atributos_por_fonte")
 
-    # 07 — correlação com idade real dentro de cada fonte
-    csvs = [(f, RES / f"dataset/correlacao_idade_{slug}.csv") for f, slug in
-            [("CHILDES-PT", "childes_pt"), ("B2W-Reviews", "b2w_reviews"), ("Discurso & Gramática", "discurso_gramatica")]]
-    csvs = [(f, c) for f, c in csvs if c.exists()]
-    if csvs:
-        fig, axes = plt.subplots(1, len(csvs), figsize=(5 * len(csvs), 5), sharex=True)
-        for ax, (f, c) in zip(np.atleast_1d(axes), csvs):
-            _barras_correlacao(ax, pd.read_csv(c))
-            ax.set_xlim(-0.6, 0.6)
-            titulo(ax, f)
-            rotulos(ax, "r de Pearson com a idade")
-        fig.suptitle("Correlação atributo × idade real, dentro de cada fonte (vermelho = sobe com a idade)",
-                     x=0.01, ha="left", color=TEXTO, fontsize=12)
-        salvar(fig, pasta, "07_correlacao_idade_por_fonte")
-
     # 08 — matriz de correlação entre atributos (só triângulo inferior)
     c = RES / "dataset/matriz_correlacao_atributos.csv"
     if c.exists():
@@ -1068,7 +1035,7 @@ def dataset():
         rotulos(ax, "r (point-biserial) com menor = 1")
         salvar(fig, pasta, "09_correlacao_classe")
 
-    INDICE["dataset"] = ("Exploração do dataset: fontes e classes, comprimento, idades, palavras características, "
+    INDICE["dataset"] = ("Exploração do dataset: fontes e classes, comprimento, palavras características, "
                          "atributos por classe/fonte e correlações. Cor laranja = menor, azul = maior, cinza = fonte mista.")
 
 

@@ -23,7 +23,7 @@ Montagem de cada variante:
     adultos do B2W; excesso de menores: corta Essay-BR; seed 42).
     Validação e teste não são rebalanceados.
 
-Colunas: text, text_model, underage, age, source. Os atributos
+Colunas: text, text_model, underage, source. Os atributos
 linguísticos do split oficial não vão junto, porque ainda não foram
 calculados para as fontes novas (isso só acontece no build oficial).
 
@@ -45,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.modeling.tokenize_for_model import normalize_for_tokens  # noqa: E402
 
 SEED = 42
-COLS = ["text", "text_model", "underage", "age", "source"]
+COLS = ["text", "text_model", "underage", "source"]
 NOVAS = {"olimpiada": "Olimpíada", "sp2010": "SP2010", "mupe": "MuPe", "nurc_recife": "NURC-Recife",
          "peul_censo1980": "PEUL-1980"}
 CATEGORIAS_OLIMPIADA = ["poema", "memorias", "cronica"]
@@ -99,7 +99,7 @@ def main():
     leiame = ["# Variantes do dataset TextAge-PT (exploratórias)", "",
               "Geradas por `scripts/exportar_variantes_dataset.py`. **O dataset oficial (`data/final/`) não muda.**",
               "Cada pasta tem `train.csv`, `val.csv` e `test.csv` com as colunas "
-              "`text, text_model, underage, age, source`.", "",
+              "`text, text_model, underage, source`.", "",
               "- Fontes originais: split oficial, sem mudança.",
               "- Fontes novas: divididas por falante/texto (sem vazamento); até 5.000 adultos por fonte no treino e "
               "1.000 na validação/teste; menores inteiros. Olimpíada só com Poema, Memórias e Crônica.",
