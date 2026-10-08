@@ -23,8 +23,8 @@ Construção e Avaliação de Conjunto de Dados}
 \author{Leonardo Girardi Leal\inst{1}, Aldo Marcelo Paim\inst{1}}
 
 \address{Bacharelado em Sistemas de Informação\\
-  Instituto Federal do Paraná (IFPR) -- Campus Palmas\\
-  Palmas -- PR -- Brasil
+  Instituto Federal do Paraná (IFPR), Campus Palmas\\
+  Palmas, PR, Brasil
   \email{leonardoleal.professional@gmail.com, aldo.paim@ifpr.edu.br}
 }
 
@@ -35,14 +35,19 @@ Construção e Avaliação de Conjunto de Dados}
 \thispagestyle{plain}
 
 \begin{abstract}
-This work investigates the feasibility of underage detection based
-on textual data using machine learning techniques. A curated dataset
-annotated with age-related information was developed from multiple
-written and spoken sources and used in binary classification
-experiments. The evaluation of the dataset indicates that classifier
-performance is strongly related to the textual genre of each source
-rather than to the age of the author alone, which is discussed as a
-relevant limitation for the area.
+This work investigates the feasibility of detecting underage authors
+from Brazilian Portuguese text using machine learning techniques. A
+dataset of 128,790 text segments labeled as underage or adult was built
+from nine public written and spoken sources and evaluated with TF-IDF
+and linguistic attribute representations combined with four classical
+algorithms, as well as with the BERTimbau model. When every source is
+present in training, the models reach macro F1 scores of up to 0.86.
+However, a leave-one-source-out protocol shows that accuracy on a source
+not seen during training drops to about 0.5 on average. The results
+indicate that classifier performance is largely tied to the textual
+genre and transcription conventions of each source rather than to the
+age of the author, which is discussed as a relevant limitation for the
+area.
 \end{abstract}
 
 \keywords[Keywords:]{Age Classification; Natural Language Processing; Dataset;
@@ -50,14 +55,20 @@ Brazilian Portuguese; Machine Learning.}
 
 \begin{resumo}
 Este trabalho investiga a viabilidade da detecção de menoridade de
-indivíduos a partir de dados textuais, utilizando técnicas de
-aprendizado de máquina. Foi desenvolvido um conjunto de dados textual
-anotado com informações de menoridade, construído a partir de múltiplas
-fontes escritas e de fala, e utilizado em experimentos de classificação
-binária automática. A avaliação do conjunto de dados indica que o
-desempenho dos classificadores está fortemente relacionado ao gênero
-textual de cada fonte, e não apenas à idade do autor, o que é discutido
-como uma limitação relevante para a área.
+indivíduos a partir de textos em português brasileiro, utilizando
+técnicas de aprendizado de máquina. Foi construído um conjunto de dados
+com 128.790 segmentos textuais rotulados como de autor menor ou maior de
+idade, provenientes de nove fontes públicas de texto escrito e de
+transcrições de fala. O conjunto foi avaliado com representações TF-IDF
+e de atributos linguísticos, combinadas a quatro algoritmos clássicos, e
+com o modelo BERTimbau. Com todas as fontes presentes no treino, os
+modelos alcançam F1 macro de até 0,86. O protocolo
+\textit{leave-one-source-out}, entretanto, mostra que o acerto em uma
+fonte não vista durante o treino cai para cerca de 0,5 em média. Os
+resultados indicam que o desempenho dos classificadores está associado
+principalmente ao gênero textual e às convenções de transcrição de cada
+fonte, e não à idade do autor, o que é discutido como uma limitação
+relevante para a área.
 \end{resumo}
 
 \palavraschave{Classificação Etária; Processamento de Linguagem Natural;
@@ -143,7 +154,7 @@ significativa relacionada à disponibilidade de conjuntos de dados em língua
 portuguesa voltados à classificação etária. Grande parte dos recursos
 existentes concentra-se em outros idiomas, especialmente o inglês, o que
 dificulta a aplicação direta desses modelos em contextos brasileiros
-\cite{hartmann:2022}. Além disso, muitos conjuntos de dados disponíveis
+\cite{sanches:2022}. Além disso, muitos conjuntos de dados disponíveis
 não apresentam diversidade suficiente em termos de faixas etárias,
 especialmente no que diz respeito a usuários mais jovens, o que
 compromete o desempenho e a generalização dos modelos.
@@ -211,10 +222,10 @@ No contexto do presente trabalho, o PLN fornece as ferramentas e técnicas
 necessárias para transformar textos brutos em representações
 computacionais que possam ser processadas por algoritmos de aprendizado de
 máquina. Entre as etapas típicas de um
-\textit{pipeline}\footnote{Pipeline designa uma sequência encadeada de
-etapas de processamento em que a saída de cada etapa serve de entrada
-para a próxima --- por exemplo: coleta $\rightarrow$ limpeza
-$\rightarrow$ vetorização $\rightarrow$ classificação.}
+\textit{pipeline}\footnote{\textit{Pipeline} designa uma sequência
+encadeada de etapas de processamento, em que a saída de cada etapa serve
+de entrada para a seguinte, como em coleta, limpeza, vetorização e
+classificação.}
 de PLN estão a normalização textual, a vetorização e a extração de características
 linguísticas relevantes para a tarefa de classificação.
 
@@ -225,7 +236,7 @@ consiste em atribuir automaticamente uma ou mais categorias predefinidas a
 um documento com base em seu conteúdo. Trata-se de um problema de
 aprendizado supervisionado, no qual um modelo é treinado a partir de
 exemplos anotados e utilizado para realizar predições sobre novos dados
-\cite{liu:2019}.
+\cite{kowsari:2019}.
 
 Entre os algoritmos clássicos aplicados a essa tarefa estão o Naive Bayes,
 as Máquinas de Vetores de Suporte (SVM) e a Regressão Logística. Mais
@@ -259,7 +270,7 @@ trás do desempenho superior desses modelos em tarefas de PLN.
 
 A partir dessa arquitetura, surgiram diversos modelos pré-treinados que
 se tornaram referência na área. O BERT, proposto por
-\cite{devlin:2019}, é um dos mais influentes:trata-se de um modelo treinado em grandes
+\cite{devlin:2019}, é um dos mais influentes. Trata-se de um modelo treinado em grandes
 corpora\footnote{Corpus (plural: corpora) é uma coleção organizada e
 representativa de textos utilizada como base para estudos linguísticos
 ou para o treinamento de modelos computacionais.}
@@ -294,9 +305,8 @@ Estudos posteriores expandiram essa abordagem para redes sociais, fóruns
 e outras plataformas digitais, explorando tanto características lexicais
 quanto sintáticas para melhorar a precisão dos modelos. A tarefa é
 compreendida como um problema de classificação de texto que visa prever
-aspectos demográficos e sociolinguísticos a partir dos documentos do
-autor, incluindo idade, gênero, língua nativa e traços de personalidade
-\cite{rangel:2013}.
+aspectos demográficos do autor, como idade e gênero, a partir de seus
+documentos \cite{rangel:2013}.
 
 \subsection{Conjunto de Dados em PLN}
 
@@ -328,7 +338,7 @@ dados voltados a tarefas específicas, como a classificação etária. A
 maioria das novas arquiteturas e modelos foca na língua inglesa, e
 constata-se uma baixa disponibilidade de conjuntos de dados que possam ser
 utilizados durante o treinamento de novos modelos para o português
-\cite{hartmann:2022}.
+\cite{sanches:2022}.
 
 Nesse contexto, destaca-se o BERTimbau, modelo pré-treinado baseado na
 arquitetura BERT desenvolvido por \cite{souza:2020}
@@ -356,21 +366,23 @@ inferir a idade aproximada de um autor.
 \cite{pennebaker:2003} conduziram uma análise longitudinal do uso da
 linguagem ao longo da vida, identificando que indivíduos mais velhos
 tendem a utilizar linguagem mais positiva e orientada ao futuro.
-\cite{schwartz:2013}, por sua vez, analisaram dados de redes sociais para
-investigar como o uso da linguagem varia com a idade, descobrindo padrões
-linguísticos distintos para diferentes faixas etárias. \cite{nguyen:2013}
-utilizaram um grande corpus de postagens em fóruns online, incluindo o
-Twitter, para identificar características linguísticas que se transformam
-com o envelhecimento.
+\cite{schwartz:2013}, por sua vez, analisaram mensagens publicadas no
+Facebook por cerca de 75 mil voluntários e identificaram variações
+expressivas no uso da linguagem conforme a personalidade, o gênero e a
+idade dos autores. \cite{nguyen:2013} anotaram a idade de usuários
+holandeses do Twitter e investigaram a predição etária por faixas, por
+fases da vida e por idade exata, observando que a maior parte das
+mudanças linguísticas ocorre nas idades mais jovens.
 
 No campo da detecção automática de idade, \cite{pentel:2015} investigou a
-classificação etária a partir de textos curtos escritos por crianças e
-adultos em estoniano, comparando o desempenho de algoritmos como Regressão
-Logística, SVM e Naive Bayes. O estudo, no entanto, restringiu-se a textos
-escritos, sem considerar transcrições de fala. \cite{blandin:2020}
-abordaram o problema sob uma perspectiva diferente, classificando não a
-idade do autor, mas a faixa etária para a qual um texto é adequado em
-termos de compreensão leitora.
+classificação etária a partir de textos curtos em estoniano, com cerca de
+100 palavras por autor, obtidos de redes sociais, fóruns e respostas
+escolares. O autor comparou algoritmos como Regressão Logística, SVM,
+C4.5, k-vizinhos mais próximos e Naive Bayes utilizando apenas
+atributos de legibilidade. O estudo restringiu-se a textos escritos, sem
+considerar transcrições de fala. \cite{blandin:2020} abordaram o problema
+sob outra perspectiva, estimando não a idade do autor, mas a idade a
+partir da qual um texto em francês pode ser compreendido pelo leitor.
 
 O trabalho que mais diretamente inspira a presente proposta é o TextAge,
 desenvolvido por \cite{cheekati:2024}. Trata-se de um conjunto de dados
@@ -396,7 +408,7 @@ XLNet, de 0,9599, ambos superando expressivamente o Naive Bayes (F1 de
 O presente trabalho diferencia-se do TextAge em dois aspectos centrais: o
 idioma-alvo, que é o português brasileiro, e o critério de menoridade
 adotado, que utiliza o corte em 18 anos previsto no ordenamento jurídico
-brasileiro,em vez dos 13 anos definidos pela legislação norte-americana de
+brasileiro, em vez dos 13 anos definidos pela legislação norte-americana de
 proteção à privacidade infantil online
 (COPPA)\footnote{\textit{Children's Online Privacy Protection Act}:
 lei federal dos Estados Unidos promulgada em 1998 que regula a coleta
@@ -426,38 +438,38 @@ ablação equivalente para verificar essa hipótese diretamente.
 $^{1}$ &
   Dezenas de milhares de \textit{blogs} &
   Análise de vocabulário e estilo por faixa etária &
-  Classificadores clássicos &
-  Não reportado \\
+  \textit{Multi-Class Real Winnow} &
+  Acurácia de 76,2\% (três faixas etárias) \\
 \addlinespace
 $^{2}$ &
-  Análise longitudinal de textos &
-  Variação da linguagem com o envelhecimento &
+  Textos de participantes de diferentes idades &
+  Variação da linguagem ao longo da vida &
   Análise estatística &
-  Não reportado \\
+  Não se aplica \\
 \addlinespace
 $^{3}$ &
-  Redes sociais &
-  Padrões linguísticos por idade &
-  \textit{Open-vocabulary} &
-  Não reportado \\
+  Mensagens do Facebook (cerca de 75 mil usuários) &
+  Abordagem de vocabulário aberto &
+  SVM linear e regressão \textit{ridge} &
+  Gênero: 91,9\% de acurácia; idade: $R = 0{,}84$ \\
 \addlinespace
 $^{4}$ &
-  Fóruns online e Twitter &
-  Características linguísticas por envelhecimento &
-  Regressão e classificação &
-  Não reportado \\
+  Twitter (usuários holandeses) &
+  Predição por faixa, fase da vida e idade exata &
+  Regressão logística e regressão linear &
+  F1 micro acima de 0,86; erro absoluto médio inferior a 4 anos \\
 \addlinespace
 $^{5}$ &
   Textos curtos em estoniano &
-  Classificação etária por legibilidade &
-  Reg. Logística, SVM, Naive Bayes &
-  Não reportado \\
+  Classificação etária por atributos de legibilidade &
+  Reg. Logística, SVM, C4.5, k-NN, Naive Bayes &
+  F1 de 0,94 (SVM com AdaBoost) \\
 \addlinespace
 $^{6}$ &
-  Textos em inglês e francês &
-  Faixa etária de leitura recomendada &
-  Classificadores de texto &
-  Não reportado \\
+  Textos em francês &
+  Idade recomendada para a leitura &
+  Redes neurais &
+  Supera as estimativas de psicolinguistas \\
 \addlinespace
 $^{7}$ &
   CHILDES, Meta Casual, Poki Poems, JUSThink, Survivor (608.082 entradas) &
@@ -479,187 +491,283 @@ $^{7}$\cite{cheekati:2024}}
 }
 \section{Metodologia}
 
-O trabalho é conduzido de forma incremental, seguindo as etapas descritas
-nas subseções a seguir. A abordagem é inspirada na metodologia adotada por
-\cite{cheekati:2024} no desenvolvimento do TextAge, adaptada ao contexto
-da língua portuguesa e às especificidades do presente trabalho.
+O trabalho foi conduzido de forma incremental, seguindo as etapas
+descritas nas subseções a seguir. A abordagem é inspirada na metodologia
+adotada por \cite{cheekati:2024} no desenvolvimento do TextAge, adaptada
+ao contexto da língua portuguesa e às especificidades do presente
+trabalho.
 
 \subsection{Fontes de Dados}
 
-O conjunto de dados é construído a partir de seis fontes públicas,
-selecionadas para garantir diversidade linguística, representatividade das
-faixas etárias definidas e cobertura de diferentes gêneros textuais e
-registros de língua:
+O conjunto de dados é construído a partir de nove fontes públicas,
+selecionadas para garantir diversidade linguística, representatividade
+das faixas etárias e cobertura de diferentes gêneros textuais e
+registros de língua. Quatro fontes são de texto escrito, quatro são de
+transcrições de fala e uma reúne fala e escrita dos mesmos informantes:
 
 \begin{itemize}
-  \item \textbf{CHILDES-PT:} O \textit{Child Language Data Exchange
+  \item \textbf{CHILDES-PT:} o \textit{Child Language Data Exchange
   System} (CHILDES) é um repositório multilíngue de transcrições de fala
   infantil \cite{macwhinney:2000}. São utilizadas as transcrições em
-  português europeu e brasileiro, cobrindo crianças de 0 a 12 anos. As
-  idades estão disponíveis em meses nas transcrições originais no formato
-  CHAT e são convertidas para anos durante o processamento.
+  português europeu e brasileiro, que cobrem crianças de 0 a 9 anos, com
+  predominância da faixa de até 3 anos, presente em cerca de 79\% das
+  entradas coletadas.
 
-  \item \textbf{Essay-BR:} Corpus de redações dissertativas no modelo do
-  ENEM, avaliadas por especialistas segundo as cinco competências do exame
-  \cite{marinho:2022}. As redações foram coletadas por \textit{web
-  scraping} dos bancos de redação públicos Vestibular UOL e Educação UOL, e
-  os autores do corpus as descrevem como escritas por alunos do ensino
-  médio \cite{marinho:2021}. O corpus não traz idade, série ou escola por
+  \item \textbf{Essay-BR:} corpus de redações dissertativas no modelo do
+  ENEM, avaliadas por especialistas segundo as cinco competências do
+  exame \cite{marinho:2022}. As redações foram coletadas dos bancos de
+  redação públicos Vestibular UOL e Educação UOL, e os autores do corpus
+  as descrevem como escritas por alunos do ensino médio
+  \cite{marinho:2021}. O corpus não informa idade, série ou escola por
   redação, de modo que a menoridade dos autores é presumida, e não
   verificada.
 
-  \item \textbf{Redações do 5º ano:} Corpus específico de textos
-  produzidos por alunos do 5º ano do ensino fundamental, com idade modal
-  de 10 a 11 anos. É utilizado para reforçar a cobertura da faixa infantil
-  tardia, que tende a ser sub-representada em corpora gerais.
+  \item \textbf{Redações do 5º ano:} conjunto de 1.235 redações
+  narrativas da competição de avaliação automática de redações do
+  PROPOR 2024, escritas por alunos do 5º ao 9º ano de escolas públicas
+  brasileiras e transcritas manualmente pelos professores
+  \cite{mello:2024}. Embora o nome adotado no projeto se refira ao 5º
+  ano, a coleção abrange os anos finais do ensino fundamental, com
+  idades aproximadas de 10 a 15 anos. É utilizada para reforçar a
+  cobertura da infância tardia e do início da adolescência.
 
-  \item \textbf{B2W-Reviews01:} Conjunto de dados de avaliações de
-  produtos publicadas na plataforma Americanas.com.br \cite{real:2020}. A
-  idade do autor é derivada do ano de nascimento informado no cadastro da
-  plataforma, sendo a principal fonte de cobertura para o público adulto.
+  \item \textbf{Olimpíada de Língua Portuguesa:} textos de estudantes
+  finalistas da Olimpíada de Língua Portuguesa Escrevendo o Futuro,
+  programa do Ministério da Educação em parceria com a Fundação Itaú
+  Social e coordenação técnica do Cenpec \cite{cenpec:olimpiada}. As
+  coletâneas das edições de 2008 a 2019 são publicadas sob licença
+  \textit{Creative Commons}. A série escolar dos autores é conhecida pela
+  categoria do concurso, o que torna esta a única fonte aberta, entre as
+  avaliadas, de escrita de adolescentes com nível escolar verificado. São
+  utilizadas as categorias Poema, Memórias literárias e Crônica, que
+  abrangem do 5º ano do ensino fundamental ao 1º ano do ensino médio.
 
-  \item \textbf{C-ORAL-BRASIL:} Corpus de referência de fala espontânea
+  \item \textbf{B2W-Reviews01:} conjunto de avaliações de produtos
+  publicadas na plataforma Americanas.com.br \cite{real:2019}. A idade
+  do autor é derivada do ano de nascimento informado no cadastro da
+  plataforma. É a principal fonte de texto escrito por adultos.
+
+  \item \textbf{C-ORAL-BRASIL:} corpus de referência de fala espontânea
   informal do português brasileiro \cite{raso:2012}, compilado na região
   metropolitana de Belo Horizonte. A idade de cada falante é registrada
-  por faixa etária nos metadados do corpus, permitindo a derivação do
-  rótulo de menoridade.
+  por faixa etária nos metadados do corpus.
 
-  \item \textbf{Discurso \& Gramática:} Corpus de fala e escrita do mesmo
-  informante, produzido pelo grupo de pesquisa Discurso \& Gramática da
-  Universidade Federal Fluminense (UFF) \cite{dg:uff}. A idade de cada
-  informante é registrada de forma individual no corpus, cobrindo desde
-  a infância até a vida adulta.
+  \item \textbf{PEUL-1980:} Amostra Censo 1980 do Programa de Estudos
+  sobre o Uso da Língua (PEUL), da Universidade Federal do Rio de
+  Janeiro \cite{paiva:1999}, composta por entrevistas sociolinguísticas
+  gravadas no Rio de Janeiro entre 1980 e 1982. A amostra reúne falantes
+  adultos e crianças em idade escolar entrevistadas em escolas
+  municipais, com idade exata registrada por falante. Foram utilizadas
+  as transcrições de 45 falantes disponíveis para acesso público, com
+  idades entre 7 e 62 anos.
+
+  \item \textbf{SP2010:} entrevistas sociolinguísticas do Projeto SP2010
+  \cite{mendes:sp2010}, gravadas na cidade de São Paulo com informantes
+  adultos distribuídos em três faixas etárias (20 a 34, 35 a 59 e 60
+  anos ou mais). As transcrições são obtidas do CORAA
+  \cite{candido:2023}, corpus de fala do português brasileiro que
+  incorpora o SP2010 como um de seus subcorpora.
+
+  \item \textbf{Discurso \& Gramática:} corpus de fala e escrita do
+  mesmo informante, produzido pelo grupo de pesquisa Discurso \&
+  Gramática da Universidade Federal Fluminense (UFF) \cite{dg:uff}, com
+  entrevistas realizadas em Juiz de Fora, Natal, Niterói, Rio de Janeiro
+  e Rio Grande. A idade de cada informante é registrada individualmente
+  e varia de 6 a 42 anos no material coletado.
 \end{itemize}
+
+As seis primeiras fontes selecionadas (CHILDES-PT, Essay-BR, Redações do
+5º ano, B2W-Reviews01, C-ORAL-BRASIL e Discurso \& Gramática) compunham a
+primeira versão do conjunto de dados. Na avaliação dessa versão,
+descrita na Seção~\ref{sec:resultados}, verificou-se que cada fonte
+estava associada quase inteiramente a uma única classe. A Olimpíada de
+Língua Portuguesa, o PEUL-1980 e o SP2010 foram então incorporados com o
+objetivo de reduzir essa associação: a primeira acrescenta uma segunda
+fonte de escrita de adolescentes, a segunda acrescenta fala de crianças
+em idade escolar e de adultos dentro do mesmo gênero textual, e a
+terceira acrescenta uma segunda fonte de fala adulta. Outras fontes
+avaliadas na mesma etapa, como o subcorpus NURC-Recife do CORAA, não
+foram incorporadas por apresentarem ganho pequeno ou redundante em
+relação às selecionadas.
 
 \subsection{Processo de Coleta}
 
 A coleta é automatizada por \textit{scripts} Python independentes para
-cada fonte, organizados no módulo \texttt{src/collection/} do repositório
-do projeto. O processo varia conforme a natureza da fonte:
+cada fonte, organizados no módulo \texttt{src/collection/} do
+repositório do projeto. O processo varia conforme a natureza da fonte:
 
 \begin{itemize}
-  \item \textbf{CHILDES-PT:} leitura de arquivos no formato CHAT por meio
-  da biblioteca \texttt{pylangacq}, com extração de \textit{utterances} e
-  metadados de idade;
-  \item \textbf{Essay-BR:} leitura do arquivo \texttt{.csv} da versão
-  estendida do corpus, obtido do repositório original, com extração e
-  segmentação do texto de cada redação (o corpus não informa o nível
-  escolar de cada autor);
+  \item \textbf{CHILDES-PT:} leitura de arquivos no formato
+  CHAT\footnote{O formato CHAT (\textit{Codes for the Human Analysis of
+  Transcripts}) é o padrão de transcrição do repositório CHILDES, com
+  codificações específicas para pausas, sobreposições e metadados dos
+  participantes.} por meio da biblioteca \texttt{pylangacq}, com
+  extração dos enunciados (\textit{utterances}) e da idade registrada no
+  cabeçalho de cada participante;
+  \item \textbf{Essay-BR:} leitura do arquivo CSV da versão estendida do
+  corpus, obtido do repositório original, com extração e segmentação do
+  texto de cada redação;
   \item \textbf{Redações do 5º ano:} leitura dos arquivos obtidos do
-  repositório original, com extração do texto; o nível escolar é o da
-  própria coleção (5º ano do ensino fundamental);
+  repositório original, com remoção das marcações próprias do corpus e
+  segmentação do texto;
+  \item \textbf{Olimpíada de Língua Portuguesa:} extração do texto das
+  coletâneas em PDF, com descarte das páginas de apresentação, dos
+  sumários e das listas de nomes, e remoção de cabeçalhos, números de
+  página, títulos e nomes dos alunos. A categoria de cada texto é
+  identificada pelo cabeçalho da página ou pelo sumário de cada edição;
   \item \textbf{B2W-Reviews01:} leitura do arquivo CSV disponibilizado
-  publicamente, com extração da coluna de ano de nascimento e do texto da
-  avaliação;
-  \item \textbf{C-ORAL-BRASIL:} leitura dos arquivos de transcrição e dos
-  metadados de cada falante, com extração das falas e da faixa etária
-  correspondente;
-  \item \textbf{Discurso \& Gramática:} leitura dos arquivos de
-  transcrição de fala e escrita por informante, com extração da idade
-  individual e do texto correspondente a cada tarefa.
+  publicamente, com extração do ano de nascimento do avaliador, do ano
+  de publicação e do texto da avaliação;
+  \item \textbf{C-ORAL-BRASIL:} leitura dos arquivos de transcrição e
+  dos metadados de cada falante, com extração das falas e da faixa
+  etária correspondente;
+  \item \textbf{PEUL-1980:} obtenção das transcrições de cada falante a
+  partir da página da amostra, com manutenção apenas dos turnos do
+  informante e descarte dos turnos do entrevistador, cuja idade não é
+  conhecida. As marcas de transcrição, como comentários entre parênteses
+  e palavras truncadas, são removidas;
+  \item \textbf{SP2010:} leitura dos arquivos de metadados do CORAA, com
+  seleção dos segmentos pertencentes ao subcorpus SP2010 e extração das
+  respectivas transcrições;
+  \item \textbf{Discurso \& Gramática:} leitura dos arquivos PDF de cada
+  cidade, com separação das partes oral e escrita de cada entrevista. Na
+  parte oral, são mantidos apenas os turnos do informante. A idade é
+  extraída do cabeçalho de cada entrevista, e informantes sem idade
+  explícita são descartados.
 \end{itemize}
 
-Cada \textit{script} produz um arquivo intermediário padronizado com as
-colunas \texttt{text}, \texttt{underage}, \texttt{age},
-\texttt{source} e \texttt{language}, que são posteriormente concatenados
-em um único conjunto de dados consolidado pela etapa de construção.
+Os textos de todas as fontes são segmentados em sentenças ou enunciados
+de 3 a 80 palavras. Cada \textit{script} produz um arquivo intermediário
+padronizado com as colunas \texttt{text}, \texttt{underage},
+\texttt{age} e \texttt{source}, acrescidas de um identificador de grupo
+(\texttt{group\_id}) que associa cada entrada ao autor, documento ou
+sessão de origem. Esses arquivos são posteriormente concatenados em um
+único conjunto de dados pela etapa de construção.
 
 \subsection{Critérios de Filtragem e Limpeza}
 
 Após a coleta, cada entrada passa por um \textit{pipeline} de limpeza
-implementado em Python, utilizando a biblioteca \texttt{pandas} para a
+implementado em Python, com a biblioteca \texttt{pandas} para a
 manipulação dos dados tabulares e o módulo \texttt{re} para o
 processamento de expressões regulares. Os critérios aplicados são:
 
 \begin{itemize}
   \item \textbf{Remoção de ruído textual:} eliminação de marcações do
-  formato CHAT (e.g., \texttt{[/]}, \texttt{\&-}), emojis, URLs, símbolos
-  de pontuação repetidos e caracteres não-alfabéticos irrelevantes para a
-  análise linguística;
-  \item \textbf{Filtragem por idioma:} não é aplicado um filtro
-  automático de idioma. As seis fontes utilizadas já são curadas como
-  português por construção, o que dispensa essa etapa;
- \item \textbf{Filtragem por comprimento:} entradas com menos de 3 ou
-mais de 100 \textit{tokens}\footnote{Token é a unidade mínima de texto processada
-pelo modelo --- geralmente uma palavra, mas podendo ser um subword,
-pontuação ou caractere especial, a depender do tokenizador utilizado.
-Tokenização é o processo de segmentar o texto bruto nessas unidades.}
-reais, contados via \texttt{spaCy}, são removidas por carregarem sinal
-linguístico insuficiente ou excessivo para a tarefa de classificação;
-  \item \textbf{Remoção de duplicatas:} entradas idênticas dentro de uma
-  mesma fonte são eliminadas para evitar enviesamento por repetição;
-  \item \textbf{Validação de idade:} registros com idade ausente, negativa
-  ou implausível (acima de 110 anos) são descartados ou sinalizados,
-  conforme a política de cada fonte.
+  formato CHAT, como \texttt{[/]} e \texttt{\&-}, de emojis, URLs,
+  símbolos de pontuação repetidos e caracteres não alfabéticos
+  irrelevantes para a análise linguística;
+  \item \textbf{Filtragem por idioma:} não é aplicado filtro automático
+  de idioma. Uma auditoria manual de entradas descartadas pelo
+  detector \texttt{langdetect} não encontrou casos de texto em outro
+  idioma, mas encontrou descartes indevidos de textos em caixa alta, de
+  repetições e de fala infantil. Como todas as fontes são compostas por
+  textos em português, optou-se por não aplicar essa etapa;
+  \item \textbf{Filtragem por comprimento:} entradas com menos de 3 ou
+  mais de 100 \textit{tokens}\footnote{\textit{Token} é a unidade
+  mínima de texto processada por um modelo, geralmente uma palavra, mas
+  podendo ser uma parte de palavra, um sinal de pontuação ou um
+  caractere especial, a depender do tokenizador utilizado. Tokenização é
+  o processo de segmentar o texto bruto nessas unidades.} reais,
+  contados com a biblioteca \texttt{spaCy} sem considerar a pontuação,
+  são removidas por conterem informação linguística insuficiente ou
+  excessiva para a tarefa;
+  \item \textbf{Remoção de duplicatas:} entradas com texto idêntico são
+  eliminadas, para evitar enviesamento por repetição e a presença do
+  mesmo texto em partições diferentes;
+  \item \textbf{Validação de idade:} registros com idade negativa ou
+  implausível (acima de 110 anos) são descartados.
 \end{itemize}
+
+Das 205.440 entradas coletadas, 6.921 foram removidas pelo filtro de
+comprimento e 45 por duplicidade, restando 198.474 entradas. Nenhuma
+entrada foi descartada na validação de idade.
+
+\subsection{Balanceamento por Fonte}
+
+Após a limpeza, as fontes apresentam volumes muito diferentes. Para
+evitar que uma única fonte domine sua classe, foram definidos tetos de
+instâncias por fonte e classe, aplicados por amostragem aleatória com
+semente fixa: 10.000 entradas para o Essay-BR, 30.000 entradas adultas
+para o B2W-Reviews01, 13.000 entradas adultas para o C-ORAL-BRASIL e
+9.000 entradas adultas para o PEUL-1980 e para o SP2010. Os valores
+foram escolhidos de modo a obter cerca de 64 mil textos por classe, com
+proporção semelhante de fala e escrita dentro de cada classe, para que a
+modalidade não indique a classe. Configurações alternativas de tetos
+foram comparadas em cinco divisões aleatórias dos dados. As que
+nivelavam mais as fontes elevaram a média do acerto no protocolo
+\textit{leave-one-source-out}, descrito na Seção~\ref{sec:modelos}, em
+no máximo 1,3 ponto percentual, mas reduziram o F1 macro em todas as
+divisões e, em geral, o acerto no Discurso \& Gramática. A ausência de
+tetos reduziu a média do acerto nesse protocolo. Por esses motivos, foi
+mantida a configuração descrita.
 
 \subsection{Anotação de Menoridade}
 \label{sec:anotacao_menoridade}
 
 Cada entrada do conjunto de dados recebe um rótulo de menoridade
-(\texttt{underage}), calculado automaticamente com base nas informações
-de idade disponíveis em cada fonte. Como as fontes fornecem essa
-informação de formas distintas, é necessário padronizá-la antes da
-anotação:
+(\texttt{underage}), calculado com base nas informações de idade
+disponíveis em cada fonte. Como as fontes fornecem essa informação de
+formas distintas, a anotação segue critérios específicos:
 
 \begin{itemize}
-    \item \textbf{CHILDES-PT:} leitura de arquivos no formato
-    CHAT\footnote{O formato CHAT (\textit{Codes for the Human Analysis of
-    Transcripts}) é o padrão de transcrição do repositório CHILDES, com
-    codificações específicas para pausas, sobreposições e metadados do
-    participante. A biblioteca \texttt{pylangacq} é a interface Python
-    oficial para leitura desse formato.}
-    por meio da biblioteca \texttt{pylangacq}, com extração de
-    \textit{utterances} e metadados de idade;
+  \item \textbf{CHILDES-PT:} a idade de cada criança é registrada em
+  anos e meses no cabeçalho das transcrições. Todas as entradas são de
+  crianças com menos de 18 anos;
 
-  \item \textbf{Essay-BR e Redações do 5º ano:} não há idade explícita do
-  autor. As Redações do 5º ano são de alunos do 5º ano do ensino
-  fundamental; o Essay-BR é descrito por seus autores como composto por
-  redações de alunos do ensino médio. Em ambas, todos os autores são
-  considerados menores de idade (\texttt{underage = True}). No caso do
-  Essay-BR, esse rótulo é presumido: alunos do 3º ano do ensino médio
-  podem ter 18 anos, e o público dos bancos de redação de onde o corpus
-  foi coletado pode incluir candidatos adultos;
+  \item \textbf{Essay-BR e Redações do 5º ano:} não há idade explícita
+  do autor. As Redações do 5º ano são de alunos do 5º ao 9º ano do
+  ensino fundamental, e o Essay-BR é descrito por seus autores como
+  composto por redações de alunos do ensino médio. Em ambas, todos os autores são
+  considerados menores de idade. No caso do Essay-BR, esse rótulo é
+  presumido, pois alunos do 3º ano do ensino médio podem ter 18 anos, e
+  o público dos bancos de redação de onde o corpus foi coletado pode
+  incluir candidatos adultos;
 
-  \item \textbf{B2W-Reviews01:} a idade é calculada por linha a partir do
-  ano de nascimento informado no cadastro da plataforma, subtraído do
-  ano de publicação da avaliação. Entradas com idade inferior a 18 anos
-  são mantidas e rotuladas como menores de idade;
+  \item \textbf{Olimpíada de Língua Portuguesa:} a série escolar é
+  definida pela categoria do concurso, conforme o regulamento de cada
+  edição, e corresponde a idades aproximadas de 10 a 16 anos. Todos os
+  autores são considerados menores de idade. A categoria Artigo de
+  opinião, destinada aos dois últimos anos do ensino médio, foi
+  excluída por poder conter autores com 18 anos ou mais;
 
-  \item \textbf{C-ORAL-BRASIL:} a idade é registrada por faixa etária do
-  falante nos metadados do corpus. O rótulo \texttt{underage} é atribuído
-  por falante a partir dessa faixa;
+  \item \textbf{B2W-Reviews01:} a idade é calculada para cada avaliação
+  a partir do ano de nascimento informado no cadastro, subtraído do ano
+  de publicação da avaliação. Avaliações com idade inferior a 18 anos
+  são mantidas e rotuladas como de menores de idade;
 
-  \item \textbf{Discurso \& Gramática:} a idade individual de cada
-  informante é registrada no próprio corpus, permitindo o cálculo direto
-  do rótulo \texttt{underage} por linha.
+  \item \textbf{C-ORAL-BRASIL:} o rótulo é atribuído por falante a
+  partir da faixa etária registrada nos metadados. Falantes com faixa
+  etária desconhecida são descartados;
+
+  \item \textbf{PEUL-1980 e Discurso \& Gramática:} a idade exata de
+  cada informante é registrada no próprio corpus, o que permite o
+  cálculo direto do rótulo. São as duas fontes do conjunto com menores
+  e adultos produzindo o mesmo gênero textual;
+
+  \item \textbf{SP2010:} todos os informantes do projeto são adultos, de
+  modo que todas as entradas são rotuladas como de maiores de idade.
 \end{itemize}
 
-Após a normalização, o rótulo binário é atribuído da seguinte forma:
-\texttt{True} para entradas com \texttt{age} $<$ 18 e \texttt{False} para
-\texttt{age} $\geq$ 18, seguindo o critério jurídico estabelecido pelo Estatuto da Criança e
-do Adolescente (ECA, Lei n\textordmasculine{} 8.069/1990)\footnote{Lei
-brasileira que dispõe sobre a proteção integral à criança e ao
-adolescente, definindo como menor de idade todo indivíduo com menos de
-18 anos completos.}.
+Quando a idade é conhecida, o rótulo binário é atribuído como
+\texttt{True} para idade inferior a 18 anos e \texttt{False} para idade
+igual ou superior a 18 anos, seguindo o critério estabelecido pelo
+Estatuto da Criança e do Adolescente \cite{brasil:1990}, que define como
+menor de idade todo indivíduo com menos de 18 anos completos.
 
 A adoção do corte em 18 anos diferencia este trabalho do TextAge, que
 utiliza 13 anos como limiar de menoridade, seguindo a legislação
 norte-americana de proteção à privacidade infantil online (COPPA)
-\cite{cheekati:2024}. No contexto brasileiro, o ECA define como menor de
-idade todo indivíduo com menos de 18 anos, sendo esse o critério
+\cite{cheekati:2024}. No contexto brasileiro, o critério de 18 anos é o
 juridicamente adequado para aplicações voltadas à proteção de menores em
 plataformas digitais nacionais. Essa escolha também amplia a faixa
-considerada vulnerável, incorporando explicitamente adolescentes entre 13
-e 17 anos, grupo frequentemente sub-representado em conjuntos de dados
-voltados a essa tarefa.
+considerada vulnerável, incorporando adolescentes entre 13 e 17 anos,
+grupo frequentemente sub-representado em conjuntos de dados voltados a
+essa tarefa.
 
 \subsection{Estrutura do Conjunto de Dados Final}
 
-O conjunto de dados final é disponibilizado em formato CSV, com colunas
-padronizadas para facilitar sua utilização em experimentos de aprendizado
-de máquina. A Tabela~\ref{tab:estrutura} descreve as colunas do arquivo
-consolidado.
+O conjunto de dados final é disponibilizado nos formatos CSV e Parquet,
+com as colunas descritas na Tabela~\ref{tab:estrutura}.
 
 \begin{table}[ht]
 \centering
@@ -669,93 +777,130 @@ consolidado.
 \toprule
 \textbf{Coluna} & \textbf{Tipo} & \textbf{Descrição} \\
 \midrule
-\texttt{text}       & string     & Trecho textual limpo e normalizado \\
-\texttt{underage}   & bool       & Indicador binário de menoridade (rótulo-alvo) \\
-\texttt{age}        & int / NaN  & Idade do autor em anos, quando disponível \\
-\texttt{source}     & string     & Identificador da fonte de origem \\
-\texttt{language}   & string     & Idioma detectado (pt, pt-BR, pt-PT) \\
+\texttt{text}       & texto      & Trecho textual limpo \\
+\texttt{underage}   & booleano   & Indicador de menoridade (rótulo-alvo) \\
+\texttt{source}     & texto      & Identificador da fonte de origem \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-A coluna \texttt{underage} constitui o rótulo-alvo para os experimentos
-de classificação binária previstos neste trabalho. A coluna \texttt{age}
-é mantida como metadado auxiliar e não é utilizada pelos modelos
-treinados; sua preservação tem dois objetivos: (i) permitir a auditoria
-e a verificação independente do rótulo binário a partir da idade
-original, contribuindo para a reprodutibilidade do conjunto; e (ii)
-viabilizar a expansão futura para tarefas de classificação multiclasse
-sem a necessidade de reprocessar as fontes originais. Vale destacar que
-a qualidade dessa informação varia entre fontes: nas fontes CHILDES-PT,
-B2W-Reviews01, C-ORAL-BRASIL e Discurso \& Gramática a idade é informada
-de forma direta, enquanto nas fontes escolares ela pode ser ausente;
-nesses casos, o rótulo \texttt{underage} é atribuído com base na
-natureza da fonte, conforme descrito na Seção~\ref{sec:anotacao_menoridade}.
+A idade do autor é utilizada apenas na anotação e na validação descritas
+anteriormente, não sendo mantida no arquivo final. Essa decisão se deve
+à heterogeneidade da informação entre as fontes: a idade é exata no
+CHILDES-PT, no B2W-Reviews01, no PEUL-1980 e no Discurso \& Gramática,
+é conhecida apenas por faixa no C-ORAL-BRASIL e no SP2010, é inferida
+pela série escolar na Olimpíada e nas Redações do 5º ano e é presumida
+no Essay-BR. Uma coluna de idade com essa composição sugeriria uma
+precisão que o conjunto não possui. Por esse motivo, o trabalho adota
+exclusivamente a tarefa binária representada pela coluna
+\texttt{underage}. A coluna \texttt{source} é mantida porque permite as
+análises por fonte apresentadas na Seção~\ref{sec:resultados}.
 
 O arquivo consolidado é gerado pelo \textit{script}
-\texttt{build\_and\_explore.py}, que concatena os CSVs intermediários,
-aplica o mapeamento de menoridade, extrai os atributos linguísticos e
-exporta o conjunto de dados final. Uma análise exploratória é conduzida
-para verificar o balanceamento entre as classes, identificar possíveis
-vieses e documentar as características do corpus.
+\texttt{build\_and\_explore.py}, que concatena os arquivos
+intermediários, aplica a limpeza, a anotação e os tetos por fonte,
+extrai os atributos linguísticos e exporta o conjunto de dados final. As
+licenças das fontes variam e devem ser consideradas na redistribuição do
+conjunto. O CORAA, por exemplo, é distribuído sob a licença
+\textit{Creative Commons} BY-NC-ND 4.0, que restringe o uso comercial e
+a redistribuição de versões modificadas.
 
 \subsection{Divisão dos Dados}
 
 A divisão do conjunto de dados em treino (70\%), validação (15\%) e
-teste (15\%) é agrupada por autor, documento ou sessão e estratificada
-pela classe-alvo (\texttt{underage}). A divisão agrupada garante que
-todas as sentenças de uma mesma redação, todas as \textit{utterances} de
-uma mesma sessão do CHILDES-PT e todas as linhas de um mesmo informante
-do Discurso \& Gramática permaneçam na mesma partição, evitando
-vazamento de dados entre o treino e a avaliação \cite{kapoor:2023}. A
-divisão estratificada preserva a proporção entre menores e maiores em
-cada partição.
+teste (15\%) é agrupada pelo identificador de grupo e estratificada por
+fonte e classe. A divisão agrupada garante que todas as sentenças de uma
+mesma redação, todos os enunciados de uma mesma sessão do CHILDES-PT e
+todas as entradas de um mesmo informante do PEUL-1980 ou do Discurso \&
+Gramática permaneçam na mesma partição, evitando vazamento de dados
+entre o treino e a avaliação \cite{kapoor:2023}. A estratificação por
+fonte e classe preserva, em cada partição, a proporção de cada fonte e
+de cada classe.
+
+No SP2010, o CORAA não informa o código do falante. Os segmentos foram,
+por isso, agrupados em blocos de identificadores consecutivos, como
+aproximação de uma mesma entrevista, de modo que um bloco pode reunir o
+final de uma entrevista e o início de outra.
+
+Antes da divisão, o filtro de comprimento é reaplicado sobre o texto
+normalizado utilizado pelos modelos (Seção~\ref{sec:modelos}), o que
+remove 11 entradas. As partições resultantes contêm 89.731 entradas de
+treino, 19.088 de validação e 19.960 de teste.
 
 \subsection{Modelos e Protocolo de Avaliação Experimental}
 \label{sec:modelos}
 
-Para avaliar o conjunto de dados construído, foram treinados e
-comparados quatro classificadores para a tarefa de detecção de
-menoridade (classificação binária):
+Para avaliar o conjunto de dados, foram utilizadas duas representações
+textuais, cada uma combinada a quatro algoritmos clássicos, e um modelo
+\textit{transformer}:
 
 \begin{itemize}
-  \item \textbf{Naive Bayes com TF-IDF}\footnote{\textit{Term
-  Frequency--Inverse Document Frequency}: representação vetorial que
-  pondera cada termo pela frequência com que aparece no documento
-  dividida por sua frequência no corpus, reduzindo o peso de termos
-  muito comuns.}, sobre unigramas e bigramas, como linha de base,
-  representando uma opção consolidada na literatura de classificação de
-  texto \cite{cheekati:2024};
-  \item \textbf{Regressão Logística} e \textbf{Random Forest}, treinados
-  sobre atributos linguísticos agregados, como estatísticas de
-  superfície, estrutura, diversidade lexical, proporções de classes
-  gramaticais e legibilidade, em vez de vocabulário bruto;
-  \item \textbf{BERTimbau} \cite{souza:2020}, modelo pré-treinado em
-  arquitetura \textit{transformer} para o português brasileiro, ajustado
-  (\textit{fine-tuned}) para a tarefa.
+  \item \textbf{TF-IDF}\footnote{\textit{Term Frequency-Inverse
+  Document Frequency}: representação vetorial que pondera cada termo
+  pela sua frequência no documento e reduz o peso de termos frequentes
+  em todo o corpus.}: unigramas e bigramas, limitados aos 50 mil termos
+  mais frequentes;
+  \item \textbf{Atributos linguísticos}: 39 atributos agregados por
+  entrada, que abrangem medidas de superfície, como número de palavras e
+  comprimento médio das palavras e sentenças, diversidade lexical,
+  proporções de pronomes, palavras funcionais e classes gramaticais,
+  tempos verbais, marcas de pontuação e capitalização, legibilidade e
+  polaridade de sentimento;
+  \item \textbf{Algoritmos clássicos}: Naive Bayes (multinomial sobre
+  TF-IDF e gaussiano sobre atributos), Regressão Logística, SVM linear e
+  Random Forest. Sobre os atributos, os três primeiros algoritmos
+  recebem os dados padronizados;
+  \item \textbf{BERTimbau} \cite{souza:2020}: modelo
+  \textit{transformer} pré-treinado para o português brasileiro, na
+  versão \textit{base}, ajustado (\textit{fine-tuned}) para a tarefa com
+  sequências de até 128 \textit{tokens}, taxa de aprendizado de
+  $2 \times 10^{-5}$, lote efetivo de 32 exemplos e três épocas, sendo
+  mantida a época com maior F1 macro na validação.
 \end{itemize}
 
-Além da avaliação padrão em treino, validação e teste, medida pelas
-métricas de F1-\textit{score}\footnote{Precisão (\textit{precision}):
-proporção de classificações positivas que são corretas. Revocação
-(\textit{recall}): proporção dos positivos reais que foram detectados.
-F1-\textit{score}: média harmônica entre precisão e revocação,
-condensando os dois aspectos em uma única métrica.}, precisão e
-revocação, foi adotado um protocolo de avaliação adicional, denominado
+As fontes adotam convenções de transcrição distintas. No PEUL-1980, as
+falas são capitalizadas e pontuadas como texto escrito; no
+C-ORAL-BRASIL, no SP2010 e no Discurso \& Gramática, aparecem em letras
+minúsculas e sem pontuação; no CHILDES-PT, todo enunciado termina com um
+ponto isolado. Para que os modelos não aprendam essas convenções em
+lugar de características da produção linguística, o TF-IDF e o
+BERTimbau recebem o mesmo texto normalizado, em letras minúsculas e sem
+pontuação, emojis ou marcadores de riso. Os atributos linguísticos são
+calculados sobre o texto original, pois parte deles mede justamente a
+pontuação e a capitalização. O efeito dessa normalização é discutido na
+Seção~\ref{sec:transcricao}.
+
+A comparação entre os modelos utiliza o F1 macro\footnote{Precisão
+(\textit{precision}) é a proporção de classificações positivas que estão
+corretas; revocação (\textit{recall}) é a proporção dos positivos reais
+que foram detectados; o F1 é a média harmônica entre precisão e
+revocação. O F1 macro é a média do F1 das duas classes.} no conjunto de
+validação, com treino sobre todas as fontes. O conjunto de teste foi
+reservado para a avaliação final dos modelos sobre TF-IDF e do
+BERTimbau.
+
+Além dessa avaliação, foi adotado o protocolo
 \textit{leave-one-source-out}, para verificar se o desempenho dos
-classificadores reflete sinal de idade ou o gênero textual característico
-de cada fonte. O protocolo consiste em treinar cada modelo excluindo
-uma das seis fontes do conjunto de treino e medir a revocação obtida
-nessa mesma fonte, nunca vista durante o treino, no conjunto de
-validação. Esse protocolo foi aplicado às representações TF-IDF e
-atributos linguísticos.
+classificadores reflete sinal de idade ou características próprias de
+cada fonte. O protocolo consiste em treinar o modelo sem uma das nove
+fontes e medir o acerto (acurácia) nas entradas de validação dessa
+fonte, nunca vista durante o treino. O procedimento é repetido para
+cada fonte, e a média das nove rodadas resume a capacidade de
+generalização do modelo. Nas fontes compostas por uma única classe, o
+acerto equivale à revocação dessa classe. O protocolo foi aplicado aos
+oito modelos clássicos e ao BERTimbau, este último com uma época de
+treino por rodada, em razão do custo computacional.
 
 Complementarmente, foram realizados experimentos restritos às fontes em
-que a idade individual varia de forma independente do gênero textual
-(B2W-Reviews01 e Discurso \& Gramática), e um experimento restrito às
-fontes de fala espontânea do conjunto (CHILDES-PT e C-ORAL-BRASIL). O
-conjunto de teste foi reservado para uma avaliação final única, não
-sendo utilizado nesses experimentos exploratórios.
+que a idade varia de forma independente do gênero textual
+(B2W-Reviews01, Discurso \& Gramática e PEUL-1980), e um experimento
+restrito às fontes de fala espontânea C-ORAL-BRASIL e CHILDES-PT. Esses
+experimentos utilizaram TF-IDF com Naive Bayes e foram avaliados no
+conjunto de validação. No PEUL-1980, cuja validação reúne apenas seis
+informantes, foi utilizada também uma validação cruzada de cinco dobras
+agrupada por informante sobre os conjuntos de treino e validação, de
+modo que cada informante é avaliado uma única vez e nunca aparece no
+treino e na avaliação ao mesmo tempo.
 
 
 \section{Resultados}
@@ -763,150 +908,270 @@ sendo utilizado nesses experimentos exploratórios.
 
 \subsection{Composição do Conjunto de Dados Final}
 
-A Tabela~\ref{tab:composicao} apresenta a composição final do conjunto
-de dados, após as etapas de coleta, limpeza e balanceamento por fonte.
-Nenhuma fonte isolada ultrapassa 61\% de sua própria classe, e a
-proporção geral entre as classes é aproximadamente balanceada.
+A Tabela~\ref{tab:composicao} apresenta a composição do conjunto de
+dados após as etapas de coleta, limpeza e balanceamento por fonte. O
+conjunto contém 128.790 entradas, das quais 64.729 (50,3\%) são de
+menores e 64.061 (49,7\%) de maiores de idade. A fonte com maior
+participação em sua classe é o B2W-Reviews01, que reúne 46,8\% das
+entradas de maiores, seguido do CHILDES-PT, com 32,1\% das entradas de
+menores. Desconsiderando o Discurso \& Gramática, que mistura as duas
+modalidades, a fala corresponde a 52,1\% das entradas de menores e a
+50,8\% das entradas de maiores.
 
 \begin{table}[ht]
 \centering
 \caption{Composição do conjunto de dados final por fonte.}
 \label{tab:composicao}
-\begin{tabular}{lrrrr}
+\begin{tabular}{llrrrr}
 \toprule
-\textbf{Fonte} & \textbf{Instâncias} & \textbf{\% do total} & \textbf{Menor} & \textbf{Maior} \\
+\textbf{Fonte} & \textbf{Modalidade} & \textbf{Instâncias} & \textbf{\% do total} & \textbf{Menor} & \textbf{Maior} \\
 \midrule
-B2W-Reviews01 & 36.840 & 30,6\% & 354 & 36.486 \\
-Essay-BR & 29.959 & 24,9\% & 29.959 & 0 \\
-CHILDES-PT & 20.774 & 17,3\% & 20.774 & 0 \\
-C-ORAL-BRASIL & 20.697 & 17,2\% & 401 & 20.296 \\
-Discurso \& Gramática & 7.818 & 6,5\% & 4.757 & 3.061 \\
-Redações do 5º ano & 4.280 & 3,6\% & 4.280 & 0 \\
+B2W-Reviews01 & Escrita & 30.354 & 23,6\% & 354 & 30.000 \\
+CHILDES-PT & Fala & 20.775 & 16,1\% & 20.775 & 0 \\
+PEUL-1980 & Fala & 19.045 & 14,8\% & 10.045 & 9.000 \\
+Olimpíada & Escrita & 14.116 & 11,0\% & 14.116 & 0 \\
+C-ORAL-BRASIL & Fala & 13.401 & 10,4\% & 401 & 13.000 \\
+Essay-BR & Escrita & 10.000 & 7,8\% & 10.000 & 0 \\
+SP2010 & Fala & 9.000 & 7,0\% & 0 & 9.000 \\
+Discurso \& Gramática & Ambas & 7.818 & 6,1\% & 4.757 & 3.061 \\
+Redações do 5º ano & Escrita & 4.281 & 3,3\% & 4.281 & 0 \\
 \midrule
-\textbf{Total} & \textbf{120.368} & \textbf{100\%} & \textbf{60.525 (50,3\%)} & \textbf{59.843 (49,7\%)} \\
+\textbf{Total} & & \textbf{128.790} & \textbf{100\%} & \textbf{64.729} & \textbf{64.061} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+Uma limitação permanece na composição: entre as fontes exclusivamente
+escritas, apenas o B2W-Reviews01 contém textos de adultos. A escrita
+adulta está, portanto, concentrada em um único gênero textual, o de
+avaliação de produtos.
+
 \subsection{Desempenho dos Classificadores}
 
-A Tabela~\ref{tab:desempenho} apresenta o desempenho dos quatro modelos
-avaliados, na métrica F1 macro. Os quatro modelos apresentam desempenho
-considerado adequado para a tarefa de classificação binária. Essa
-métrica, no entanto, não é suficiente para avaliar se os modelos
-capturam sinal de idade, conforme discutido na
-Seção~\ref{sec:confundimento}.
+A Tabela~\ref{tab:desempenho} apresenta o desempenho dos modelos
+avaliados. Com todas as fontes no treino, o TF-IDF supera os atributos
+linguísticos em F1 macro para todos os algoritmos, e o BERTimbau obtém
+o maior valor entre os modelos, com 0,858 na validação e 0,856 no
+teste. A última coluna, discutida na Seção~\ref{sec:confundimento},
+apresenta a média do acerto no protocolo
+\textit{leave-one-source-out}. A Figura~\ref{fig:f1-loso} relaciona as
+duas medidas: um F1 macro mais alto com todas as fontes no treino não
+corresponde a uma generalização proporcionalmente maior para fontes não
+vistas.
 
 \begin{table}[ht]
 \centering
 \caption{Desempenho dos classificadores na tarefa de detecção de menoridade.}
 \label{tab:desempenho}
-\begin{tabular}{lrr}
+\begin{tabular}{llrrr}
 \toprule
-\textbf{Modelo} & \textbf{F1 macro (validação)} & \textbf{F1 macro (teste)} \\
+\textbf{Representação} & \textbf{Algoritmo} & \textbf{F1 validação} & \textbf{F1 teste} & \textbf{Média LOSO} \\
 \midrule
-Naive Bayes + TF-IDF & 0,893 & 0,888 \\
-Regressão Logística (atributos) & 0,778 & 0,776 \\
-Random Forest (atributos) & 0,873 & 0,861 \\
-BERTimbau\footnote{Resultado preliminar, com ajuste fino em uma época e
-em uma amostra reduzida do conjunto de treino, avaliado no conjunto de
-teste completo. O ajuste fino completo ainda estava em execução no
-momento da escrita deste trabalho.} & 0,944 & 0,923 \\
+TF-IDF & Naive Bayes & 0,815 & 0,814 & 0,428 \\
+TF-IDF & Regressão Logística & 0,828 & 0,821 & 0,476 \\
+TF-IDF & SVM linear & 0,824 & 0,819 & 0,503 \\
+TF-IDF & Random Forest & 0,817 & 0,808 & 0,445 \\
+\addlinespace
+Atributos & Naive Bayes & 0,506 & n.a. & 0,614 \\
+Atributos & Regressão Logística & 0,722 & n.a. & 0,367 \\
+Atributos & SVM linear & 0,720 & n.a. & 0,364 \\
+Atributos & Random Forest & 0,805 & n.a. & 0,458 \\
+\addlinespace
+\multicolumn{2}{l}{BERTimbau} & 0,858 & 0,856 & 0,525 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+O Naive Bayes gaussiano sobre atributos apresenta comportamento
+degenerado: classifica 88\% das entradas de validação como de menores
+de idade. Sua média no protocolo \textit{leave-one-source-out} é
+elevada porque cinco das nove fontes pertencem à classe ``menor'', e
+não deve ser interpretada como capacidade de generalização. Os modelos
+sobre atributos foram avaliados apenas no conjunto de validação, razão
+pela qual a coluna de teste não apresenta valores para essa
+representação (n.a.).
+
+Em comparação com a primeira versão do conjunto de dados, composta
+pelas seis fontes originais, o F1 macro diminuiu. O SVM linear sobre
+TF-IDF, por exemplo, passou de 0,907 para 0,824 na validação. No mesmo
+modelo, a média do acerto no protocolo \textit{leave-one-source-out}
+calculada sobre as seis fontes originais passou de 0,369 para 0,502. A
+inclusão de fontes que reduzem a associação entre fonte e classe tornou
+a tarefa mais difícil para os modelos e, ao mesmo tempo, melhorou sua
+generalização para fontes não vistas, o que indica que parte do F1
+obtido na primeira versão se devia à identificação da fonte. A
+Figura~\ref{fig:v1-v2} mostra que o mesmo comportamento ocorre nos
+quatro algoritmos sobre TF-IDF.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\textwidth]{figuras/fig_v1_v2.pdf}
+\caption{F1 macro na validação e média do acerto no protocolo
+\textit{leave-one-source-out}, calculada sobre as seis fontes
+originais, para os quatro algoritmos sobre TF-IDF na primeira (v1) e na
+segunda (v2) versão do conjunto de dados.}
+\label{fig:v1-v2}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\textwidth]{figuras/fig_f1_loso.pdf}
+\caption{F1 macro na validação, com todas as fontes no treino, e média
+do acerto no protocolo \textit{leave-one-source-out}. A seta indica o
+efeito da normalização do texto no BERTimbau
+(Seção~\ref{sec:transcricao}). NB: Naive Bayes; RL: Regressão
+Logística; RF: Random Forest.}
+\label{fig:f1-loso}
+\end{figure}
 
 \subsection{O Confundimento entre Fonte e Classe}
 \label{sec:confundimento}
 
-A Tabela~\ref{tab:confundimento} apresenta os resultados do protocolo
-\textit{leave-one-source-out}, aplicado às representações TF-IDF e
-atributos linguísticos. Em cinco das seis fontes, a revocação cai para
-valores entre 0,02 e 0,42 quando a fonte é excluída do treino, em ambas
-as representações, incluindo as duas fontes da classe ``maior''.
+A Tabela~\ref{tab:confundimento} apresenta o acerto de três modelos em
+cada fonte excluída do treino: o SVM linear sobre TF-IDF e o Random
+Forest sobre atributos, que obtiveram as maiores médias em suas
+representações desconsiderando o caso degenerado, e o BERTimbau. Para
+referência, a primeira coluna numérica apresenta o acerto do SVM linear
+no teste de cada fonte quando todas as fontes estão no treino.
 
 \begin{table}[ht]
 \centering
-\caption{Revocação da fonte excluída no protocolo \textit{leave-one-source-out}, com e sem essa fonte no treino.}
+\caption{Acerto na fonte excluída no protocolo \textit{leave-one-source-out}.}
 \label{tab:confundimento}
-\begin{tabular}{lrrrr}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrr}
 \toprule
-& \multicolumn{2}{c}{\textbf{TF-IDF + Naive Bayes}} & \multicolumn{2}{c}{\textbf{Atributos + Random Forest}} \\
-\textbf{Fonte excluída} & \textbf{Com} & \textbf{Sem} & \textbf{Com} & \textbf{Sem} \\
+& & \textbf{Com a fonte} & \multicolumn{3}{c}{\textbf{Sem a fonte no treino}} \\
+\cmidrule(lr){3-3} \cmidrule(lr){4-6}
+\textbf{Fonte} & \textbf{Classe} & \textbf{SVM (TF-IDF)} & \textbf{SVM (TF-IDF)} & \textbf{RF (atributos)} & \textbf{BERTimbau} \\
 \midrule
-CHILDES-PT & 0,840 & 0,170 & 0,901 & 0,158 \\
-Essay-BR & 0,994 & 0,015 & 0,933 & 0,019 \\
-Redações do 5º ano & 0,891 & 0,414 & 0,722 & 0,225 \\
-B2W-Reviews01 & 0,980 & 0,168 & 0,912 & 0,063 \\
-C-ORAL-BRASIL & 0,778 & 0,150 & 0,823 & 0,074 \\
-Discurso \& Gramática\footnote{Fonte de classe mista, com idade real nas
-duas classes; o valor reportado é a acurácia da fonte, não a revocação
-de um único rótulo.} & 0,542 & 0,492 & 0,523 & 0,514 \\
+CHILDES-PT & Menor & 0,914 & 0,433 & 0,286 & 0,323 \\
+Essay-BR & Menor & 0,953 & 0,341 & 0,575 & 0,707 \\
+Redações do 5º ano & Menor & 0,944 & 0,768 & 0,477 & 0,743 \\
+Olimpíada & Menor & 0,880 & 0,504 & 0,488 & 0,478 \\
+B2W-Reviews01 & Maior (98,8\%) & 0,958 & 0,426 & 0,051 & 0,335 \\
+C-ORAL-BRASIL & Maior (97,0\%) & 0,774 & 0,462 & 0,515 & 0,420 \\
+SP2010 & Maior & 0,753 & 0,520 & 0,756 & 0,644 \\
+Discurso \& Gramática & Mista & 0,610 & 0,581 & 0,441 & 0,595 \\
+PEUL-1980 & Mista & 0,557 & 0,488 & 0,534 & 0,476 \\
+\midrule
+\textbf{Média} & & 0,816 & 0,503 & 0,458 & 0,525 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
-A troca de representação não reduz o problema. Em quatro das cinco
-fontes de classe fixa, a queda é mais acentuada com os atributos
-linguísticos do que com o TF-IDF. Esse resultado indica que o
+Com a fonte presente no treino, o acerto fica entre 0,88 e 0,96 nas
+fontes de escrita de classe única. Quando a fonte é excluída, o acerto cai de
+forma acentuada em todas elas, nas três abordagens. As quedas mais
+expressivas ocorrem nas fontes cujo gênero textual não tem
+correspondente na mesma classe dentro do conjunto. O B2W-Reviews01,
+única fonte de escrita adulta, chega a 0,051 com os atributos
+linguísticos e a 0,335 com o BERTimbau, o que significa que, sem essa
+fonte no treino, a maior parte das avaliações de produtos passa a ser
+classificada como escrita de menores. O CHILDES-PT, única fonte de fala
+de crianças pequenas, fica entre 0,286 e 0,433. As Redações do 5º ano,
+por outro lado, mantêm acerto de 0,768 com o SVM e 0,743 com o
+BERTimbau, pois a escrita escolar infantil continua representada no
+treino pela Olimpíada e pelo Essay-BR.
+
+Nas duas fontes mistas, em que menores e adultos produzem o mesmo
+gênero textual, o acerto fica próximo do esperado para um classificador
+sem informação. No PEUL-1980, a acurácia balanceada do BERTimbau é de
+0,484, e no Discurso \& Gramática, de 0,603. Os resultados se repetem
+nas duas representações clássicas e no BERTimbau, o que indica que o
 confundimento entre fonte e classe não é um artefato de uma
 representação específica, mas uma característica do próprio conjunto de
-dados: cada fonte corresponde a um gênero textual associado
-predominantemente a uma única faixa etária.
+dados: os modelos aprendem a reconhecer o gênero textual e o associam à
+classe predominante nele.
+
+\subsection{Efeito das Convenções de Transcrição}
+\label{sec:transcricao}
+
+O BERTimbau foi treinado inicialmente sobre o texto original, com
+capitalização e pontuação. Nessa condição, obteve F1 macro de 0,892 no
+teste e média de 0,692 no protocolo \textit{leave-one-source-out}, bem
+acima dos modelos clássicos. Com o texto normalizado, os valores caíram
+para 0,856 e 0,525, respectivamente, próximos aos do SVM linear sobre
+TF-IDF, como indica a seta na Figura~\ref{fig:f1-loso}. As maiores quedas ocorreram nas fontes de fala: o acerto no
+CHILDES-PT excluído passou de 0,905 para 0,323, e no C-ORAL-BRASIL, de
+0,805 para 0,420. No conjunto de teste, o acerto no C-ORAL-BRASIL passou
+de 0,935 para 0,788, e no SP2010, de 0,966 para 0,835.
+
+Esses resultados indicam que a maior parte da vantagem observada no
+texto original se devia às convenções de transcrição de cada fonte, e
+não à idade dos falantes. Por esse motivo, os resultados do BERTimbau
+apresentados nas demais seções referem-se ao texto normalizado, que
+corresponde à mesma entrada recebida pelos modelos sobre TF-IDF.
 
 \subsection{Sinal de Idade Livre do Confundimento de Gênero Textual}
+\label{sec:idade-na-fonte}
 
-Duas fontes do conjunto de dados apresentam idade individual variando de
-forma independente do gênero textual: o B2W-Reviews01, dentro do gênero
-constante de \textit{review} de produto, e o Discurso \& Gramática,
-dentro do mesmo desenho de coleta de fala e escrita. Restringindo o
-treino e a avaliação a cada uma dessas fontes, o ROC-AUC obtido supera
-0,5 mesmo na distribuição natural das classes, e ultrapassa 0,65 quando
-a classe majoritária é balanceada por subamostragem no treino, conforme
-a Tabela~\ref{tab:livre-confundimento}.
+Três fontes do conjunto apresentam idade individual variando de forma
+independente do gênero textual: o B2W-Reviews01, dentro do gênero de
+avaliação de produtos; o Discurso \& Gramática, dentro do mesmo
+desenho de coleta de fala e escrita; e o PEUL-1980, em que crianças,
+adolescentes e adultos respondem à mesma entrevista sociolinguística.
+Restringindo o treino e a avaliação a cada uma dessas fontes, a área
+sob a curva ROC (ROC-AUC) supera 0,5 em todos os casos e fica entre
+0,66 e 0,68 quando a classe majoritária é subamostrada no treino,
+conforme a Figura~\ref{fig:idade-na-fonte}.
 
-\begin{table}[ht]
+\begin{figure}[ht]
 \centering
-\caption{Sinal de idade dentro do mesmo gênero textual, sem confundimento de fonte (ROC-AUC).}
-\label{tab:livre-confundimento}
-\begin{tabular}{lrr}
-\toprule
-\textbf{Fonte} & \textbf{Distribuição natural} & \textbf{Treino balanceado} \\
-\midrule
-B2W-Reviews01 & 0,571 & 0,660 \\
-Discurso \& Gramática & 0,666 & 0,686 \\
-\bottomrule
-\end{tabular}
-\end{table}
+\includegraphics[width=0.75\textwidth]{figuras/fig_idade_na_fonte.pdf}
+\caption{Sinal de idade dentro do mesmo gênero textual, sem
+confundimento de fonte (ROC-AUC, TF-IDF com Naive Bayes). No
+PEUL-1980, as barras correspondem à média da validação cruzada de cinco
+dobras agrupada por informante, e os pontos, ao valor de cada dobra.}
+\label{fig:idade-na-fonte}
+\end{figure}
 
-Esse resultado indica a presença de um sinal de idade real, porém fraco,
-quando o confundimento de gênero textual é removido.
+No PEUL-1980, o protocolo de treino e validação dos demais experimentos
+resulta em ROC-AUC de 0,587 na distribuição natural e de 0,588 com o
+treino balanceado, mas a validação dessa fonte reúne apenas seis
+informantes, dois deles menores de idade. Na validação cruzada agrupada
+por informante, que avalia os 38 informantes de treino e validação, a
+média é de 0,662 na distribuição natural e de 0,658 com o treino
+balanceado, com valores entre 0,63 e 0,68 nas cinco dobras.
 
-Um terceiro experimento restringiu o treino às duas fontes de fala
-espontânea do conjunto, CHILDES-PT e C-ORAL-BRASIL. Um classificador
-treinado apenas em C-ORAL-BRASIL, com as classes balanceadas por
-subamostragem, obteve revocação de 0,467 no CHILDES-PT, acima da
-revocação obtida no protocolo \textit{leave-one-source-out} geral
-(Tabela~\ref{tab:confundimento}), porém ainda próxima do valor esperado
-para um classificador aleatório.
+Esse resultado indica a presença de um sinal de idade real, porém
+fraco, quando o confundimento de gênero textual é removido, observado
+de forma consistente em três fontes de origens distintas. No caso do
+B2W-Reviews01, a amostra de menores é pequena, com 247 entradas no
+treino e 53 na validação, e o resultado deve ser entendido como
+indício.
+
+Um terceiro experimento restringiu o treino ao C-ORAL-BRASIL, com as
+classes balanceadas por subamostragem, e avaliou o modelo no
+CHILDES-PT. A revocação obtida foi de 0,301, inferior à obtida pelo
+mesmo algoritmo no protocolo \textit{leave-one-source-out} geral
+(0,412). Isolar a modalidade de fala não melhorou a generalização, uma
+vez que a redução do volume de treino teve efeito maior do que a
+remoção das fontes escritas.
 
 
 \section{Conclusão e Trabalhos Futuros}
 
 Este trabalho construiu e avaliou um conjunto de dados textual em
 português brasileiro para a detecção automática de menoridade,
-combinando seis fontes de texto escrito e transcrições de fala, com
-anotação de idade individual sempre que disponível.
+composto por 128.790 entradas provenientes de nove fontes de texto
+escrito e de transcrições de fala, com classes balanceadas e proporção
+semelhante de fala e escrita em cada classe.
 
 A avaliação experimental indica que o desempenho de classificação
 depende fortemente de características específicas de cada fonte, e não
-de um sinal de idade que generalize entre gêneros textuais. Esse
-resultado foi obtido em duas representações distintas, TF-IDF e
-atributos linguísticos, por meio do protocolo \textit{leave-one-source-out}.
-Experimentos restritos às fontes em que a idade varia de forma
-independente do gênero textual indicam a existência de um sinal de
-idade real, porém mais fraco do que a separação observada quando fonte e
-classe estão confundidas.
+de um sinal de idade que generalize entre gêneros textuais. Com todas as
+fontes no treino, os modelos alcançam F1 macro entre 0,72 e 0,86,
+excetuado o caso degenerado do Naive Bayes gaussiano. No protocolo
+\textit{leave-one-source-out}, contudo, a média do acerto permanece
+entre 0,36 e 0,53 nas demais abordagens, incluindo o BERTimbau. Verificou-se ainda que as convenções de transcrição das
+fontes de fala podem ser aprendidas pelo modelo \textit{transformer} e
+inflar seu desempenho, o que torna necessária a normalização do texto
+para uma comparação adequada. Experimentos restritos às três fontes em
+que a idade varia de forma independente do gênero textual indicam a
+existência de um sinal de idade real, porém mais fraco do que a
+separação observada quando fonte e classe estão associadas.
 
 Esse achado é apresentado como a principal contribuição deste trabalho
 no âmbito da avaliação de conjuntos de dados para classificação etária.
@@ -914,19 +1179,20 @@ Ele indica que conjuntos de dados compostos por fontes associadas
 predominantemente a uma única faixa etária, configuração também
 observada no TextAge \cite{cheekati:2024}, não permitem distinguir se um
 classificador aprendeu idade ou gênero textual, independentemente da
-métrica de desempenho reportada.
+métrica de desempenho reportada. A inclusão de fontes que reduzem essa
+associação diminuiu o F1 macro e aumentou a generalização entre fontes,
+o que reforça essa conclusão.
 
-Como trabalhos futuros, destacam-se a conclusão do ajuste fino completo
-do BERTimbau e a aplicação do protocolo \textit{leave-one-source-out} a
-esse modelo, a avaliação de um segundo modelo \textit{transformer}
-(mDeBERTa), a expansão do desenho de coleta para um conjunto de dados em
-que uma mesma tarefa textual seja aplicada a informantes de idades
-diferentes, e a classificação etária multiclasse, distinguindo faixas
-etárias mais granulares, como infância, adolescência e diferentes fases
-da vida adulta. Essa última extensão permanece condicionada à obtenção
-de fontes adicionais que mantenham múltiplas faixas etárias dentro do
-mesmo gênero textual, de modo a não herdar o mesmo confundimento
-discutido neste trabalho em uma tarefa com mais classes.
+Como trabalhos futuros, destacam-se a inclusão de outras fontes de
+escrita adulta, que hoje se concentra nas avaliações de produtos do
+B2W-Reviews01; a construção de um conjunto de dados em que uma mesma
+tarefa textual seja aplicada a informantes de idades diferentes; e a
+classificação etária multiclasse, distinguindo faixas mais granulares,
+como infância, adolescência e diferentes fases da vida adulta. Essa
+última extensão depende da obtenção de fontes com idade individual e
+com múltiplas faixas etárias dentro do mesmo gênero textual, de modo a
+não reproduzir o confundimento discutido neste trabalho em uma tarefa
+com mais classes.
 
 
 \bibliographystyle{sbc}
