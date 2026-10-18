@@ -184,12 +184,6 @@ modeling:
     learning_rate: 2.0e-5
     epochs: 3
 
-  transformer_2:
-    model_name: "microsoft/mdeberta-v3-base"
-    max_length: 128
-    batch_size: 16
-    learning_rate: 2.0e-5
-    epochs: 3
 
 # Paths de saída
 output:

@@ -8,8 +8,11 @@ podem ser impressas em tons de cinza, formas de marcador diferentes para
 cada série.
 
   fig_f1_loso.pdf        F1 macro (validação) × média LOSO, todos os modelos
-  fig_v1_v2.pdf          F1 e LOSO (6 fontes originais) na v1 e na v2, TF-IDF
+  fig_etapas_construcao.pdf  F1 e LOSO na etapa de 6 fontes e na composição final, TF-IDF
   fig_idade_na_fonte.pdf ROC-AUC dentro do mesmo gênero (B2W, D&G, PEUL)
+  fig_composicao.pdf     entradas por fonte e classe
+  fig_comprimento.pdf    comprimento em palavras, por classe e por fonte
+  fig_atributos_fonte.pdf  média de 4 atributos linguísticos por fonte, com a média de cada classe
 
 Uso:
     python scripts/gerar_figuras_artigo.py
@@ -22,14 +25,29 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter
+import numpy as np
 import pandas as pd
 
 RES = Path("outputs/results")
+DADOS = Path("data/final/textage_pt_prepared.parquet")
 OUT = Path("docs/artigo/figuras")
 
 AZUL, LARANJA, AQUA, AMARELO = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"
 TINTA, TINTA_2, GRADE = "#0b0b0b", "#52514e", "#e4e3df"
+CINZA = "#a3a29d"
+
+# Classe: laranja liso = menor, azul hachurado = maior, cinza = fonte mista (distinguíveis em tons de cinza)
+COR_CLASSE = {"menor": LARANJA, "maior": AZUL, "misto": CINZA}
+HACHURA = {"menor": None, "maior": "////", "misto": None}
+NOME_FONTE = {"B2W-Reviews": "B2W-Reviews01", "Redações do 5º ano": "Redações do 5º ano"}
+MODALIDADE = {"B2W-Reviews": "escrita", "CHILDES-PT": "fala", "PEUL-1980": "fala", "Olimpíada": "escrita",
+              "C-ORAL-BRASIL": "fala", "Essay-BR": "escrita", "SP2010": "fala", "Discurso & Gramática": "fala e escrita",
+              "Redações do 5º ano": "escrita"}
+CURTO = {"B2W-Reviews": "B2W", "CHILDES-PT": "CHILDES", "PEUL-1980": "PEUL", "C-ORAL-BRASIL": "C-ORAL",
+         "Discurso & Gramática": "D&G", "Redações do 5º ano": "Redações"}
 
 plt.rcParams.update({
     "font.family": "serif",
@@ -112,21 +130,21 @@ def fig_f1_loso():
     salvar(fig, "fig_f1_loso")
 
 
-def fig_v1_v2():
-    v1 = pd.read_csv(RES / "dataset_oficial/v1_6fontes.csv").set_index("algoritmo")
-    v2 = pd.read_csv(RES / "dataset_oficial/v2.csv").set_index("algoritmo")
+def fig_etapas_construcao():
+    seis = pd.read_csv(RES / "dataset_oficial/v1_6fontes.csv").set_index("algoritmo")
+    nove = pd.read_csv(RES / "dataset_oficial/v2.csv").set_index("algoritmo")
     cores = {"Naive Bayes": AZUL, "Regressão Logística": LARANJA, "SVM linear": AQUA, "Random Forest": AMARELO}
     marcas = {"Naive Bayes": "o", "Regressão Logística": "s", "SVM linear": "D", "Random Forest": "^"}
 
     fig, axes = plt.subplots(1, 2, figsize=(5.6, 2.8), sharey=False)
-    paineis = [("f1_val", "F1 macro na validação"), ("loso_media_originais", "Média LOSO (6 fontes originais)")]
+    paineis = [("f1_val", "F1 macro na validação"), ("loso_media_originais", "Média LOSO (6 fontes da etapa intermediária)")]
     for ax, (col, titulo) in zip(axes, paineis):
         estilo(ax)
         for alg in cores:
-            ys = [v1.loc[alg, col], v2.loc[alg, col]]
+            ys = [seis.loc[alg, col], nove.loc[alg, col]]
             ax.plot([0, 1], ys, color=cores[alg], linewidth=2, marker=marcas[alg], markersize=6,
                      markeredgecolor="white", label=alg)
-        ax.set_xticks([0, 1], ["v1 (6 fontes)", "v2 (9 fontes)"])
+        ax.set_xticks([0, 1], ["6 fontes", "9 fontes"])
         ax.set_xlim(-0.25, 1.25)
         ax.set_title(titulo, fontsize=9, color=TINTA, pad=6)
     axes[0].set_ylim(0.78, 0.93)
@@ -135,7 +153,7 @@ def fig_v1_v2():
     fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=7.5, bbox_to_anchor=(0.5, -0.07),
                handletextpad=0.3, columnspacing=1.0)
     fig.tight_layout(rect=(0, 0.06, 1, 1))
-    salvar(fig, "fig_v1_v2")
+    salvar(fig, "fig_etapas_construcao")
 
 
 def fig_idade_na_fonte():
@@ -171,10 +189,128 @@ def fig_idade_na_fonte():
     salvar(fig, "fig_idade_na_fonte")
 
 
+def num(v, casas=0):
+    """Número no padrão brasileiro: 30.354 / 0,85."""
+    t = f"{v:,.{casas}f}"
+    return t.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def ler_dados():
+    df = pd.read_parquet(DADOS)
+    df["classe"] = np.where(df["underage"], "menor", "maior")
+    frac = df.groupby("source")["underage"].mean()
+    classe_fonte = {f: "menor" if v >= 0.9 else "maior" if v <= 0.1 else "misto" for f, v in frac.items()}
+    ordem = df["source"].value_counts().index.tolist()  # maior -> menor
+    return df, classe_fonte, ordem
+
+
+def legenda_classes(fig_ou_ax, rotulos, **kw):
+    handles = [Patch(facecolor=COR_CLASSE[c], hatch=HACHURA[c], edgecolor="white", linewidth=0, label=r)
+               for c, r in rotulos]
+    fig_ou_ax.legend(handles=handles, fontsize=7.5, handletextpad=0.4, columnspacing=1.2, **kw)
+
+
+def fig_composicao(df, classe_fonte, ordem):
+    cont = df.groupby(["source", "classe"]).size().unstack(fill_value=0).reindex(ordem[::-1])
+    nomes = [f"{NOME_FONTE.get(f, f)} ({MODALIDADE[f]})" for f in cont.index]
+
+    fig, ax = plt.subplots(figsize=(5.6, 3.0))
+    estilo(ax)
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x", color=GRADE, linewidth=0.6)
+    esq = np.zeros(len(cont))
+    for c in ["maior", "menor"]:
+        ax.barh(nomes, cont[c], left=esq, height=0.68, color=COR_CLASSE[c], hatch=HACHURA[c],
+                edgecolor="white", linewidth=0.8, zorder=2)
+        esq += cont[c].to_numpy()
+    for y, t in enumerate(esq):
+        ax.text(t + esq.max() * 0.012, y, num(t), va="center", fontsize=7, color=TINTA_2)
+    ax.set_yticks(range(len(nomes)), nomes)  # rótulos fixos no lugar do formatador numérico do estilo()
+    ax.set_xlim(0, esq.max() * 1.13)
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: num(v)))
+    ax.tick_params(axis="y", length=0, labelsize=7.5)
+    ax.set_xlabel("Número de entradas")
+    legenda_classes(ax, [("menor", "Menor de idade"), ("maior", "Maior de idade")], loc="lower right")
+    salvar(fig, "fig_composicao")
+
+
+def fig_comprimento(df, classe_fonte, ordem):
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.2, 2.9), gridspec_kw={"width_ratios": [1, 1.15]})
+
+    estilo(ax1)
+    bins = np.arange(0, 102, 2)
+    estilos = {"menor": dict(color=LARANJA, linestyle="-"), "maior": dict(color=AZUL, linestyle="--")}
+    for c, rot in [("menor", "Menor de idade"), ("maior", "Maior de idade")]:
+        ax1.hist(df.loc[df["classe"] == c, "n_words"].clip(upper=100), bins=bins, density=True,
+                 histtype="step", linewidth=1.3, label=rot, **estilos[c])
+    ax1.set_xlabel("Palavras por entrada")
+    ax1.set_ylabel("Proporção das entradas")
+    ax1.set_xlim(0, 100)
+    ax1.legend(loc="upper right", fontsize=7.5, handlelength=1.8)
+
+    fontes = ordem[::-1]
+    dados = [df.loc[df["source"] == f, "n_words"] for f in fontes]
+    bp = ax2.boxplot(dados, vert=False, showfliers=False, patch_artist=True, widths=0.6,
+                     medianprops={"color": TINTA, "linewidth": 1.2}, whiskerprops={"color": TINTA_2, "linewidth": 0.7},
+                     capprops={"color": TINTA_2, "linewidth": 0.7}, boxprops={"linewidth": 0})
+    for caixa, f in zip(bp["boxes"], fontes):
+        c = classe_fonte[f]
+        caixa.set(facecolor=COR_CLASSE[c], hatch=HACHURA[c], edgecolor="white")
+    estilo(ax2)
+    ax2.set_yticks(range(1, len(fontes) + 1), [CURTO.get(f, f) for f in fontes])
+    ax2.grid(axis="y", visible=False)
+    ax2.grid(axis="x", color=GRADE, linewidth=0.6)
+    ax2.tick_params(axis="y", length=0, labelsize=7.5)
+    ax2.set_xlabel("Palavras por entrada")
+    for ax in (ax1, ax2):
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: num(v)))
+    ax1.yaxis.set_major_formatter(FuncFormatter(lambda v, _: num(v, 2)))
+    legenda_classes(fig, [("menor", "Fonte de menores"), ("maior", "Fonte de maiores"), ("misto", "Fonte mista")],
+                    loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    salvar(fig, "fig_comprimento")
+
+
+def fig_atributos_fonte(df, classe_fonte, ordem):
+    atributos = [("avg_sentence_length", "Palavras por sentença", 0),
+                 ("avg_syllables_per_word", "Sílabas por palavra", 1),
+                 ("first_person_ratio", "Proporção de pronomes de 1ª pessoa", 2),
+                 ("uppercase_ratio", "Proporção de letras maiúsculas", 2)]
+    medias_f = df.groupby("source")[[a for a, _, _ in atributos]].mean().reindex(ordem)
+    medias_c = df.groupby("classe")[[a for a, _, _ in atributos]].mean()
+
+    fig, axes = plt.subplots(2, 2, figsize=(6.2, 4.4))
+    for ax, (a, titulo, casas) in zip(axes.flat, atributos):
+        estilo(ax)
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _, k=casas: num(v, k) if v else "0"))
+        for x, f in enumerate(ordem):
+            c = classe_fonte[f]
+            ax.bar(x, medias_f.loc[f, a], width=0.72, color=COR_CLASSE[c], hatch=HACHURA[c],
+                   edgecolor="white", linewidth=0.6, zorder=2)
+        for c, ls in [("menor", "-"), ("maior", "--")]:
+            ax.axhline(medias_c.loc[c, a], color=TINTA, linewidth=0.8, linestyle=ls, zorder=3)
+        ax.set_xticks(range(len(ordem)), [CURTO.get(f, f) for f in ordem], rotation=45, ha="right",
+                      rotation_mode="anchor", fontsize=7)
+        ax.tick_params(axis="x", length=0)
+        ax.set_title(titulo, fontsize=8.5, color=TINTA, pad=4)
+    handles = [Patch(facecolor=COR_CLASSE[c], hatch=HACHURA[c], edgecolor="white", linewidth=0, label=r)
+               for c, r in [("menor", "Fonte de menores"), ("maior", "Fonte de maiores"), ("misto", "Fonte mista")]]
+    handles += [Line2D([], [], color=TINTA, linewidth=0.8, linestyle="-", label="Média dos menores"),
+                Line2D([], [], color=TINTA, linewidth=0.8, linestyle="--", label="Média dos maiores")]
+    fig.legend(handles=handles, loc="lower center", ncol=5, fontsize=7, handletextpad=0.4, columnspacing=1.0,
+               handlelength=1.6, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.05, 1, 1), h_pad=1.2)
+    salvar(fig, "fig_atributos_fonte")
+
+
 def main():
     fig_f1_loso()
-    fig_v1_v2()
+    fig_etapas_construcao()
     fig_idade_na_fonte()
+    dados = ler_dados()
+    fig_composicao(*dados)
+    fig_comprimento(*dados)
+    fig_atributos_fonte(*dados)
 
 
 if __name__ == "__main__":

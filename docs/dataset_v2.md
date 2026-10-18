@@ -156,13 +156,13 @@ resultados da v1 continuam em `outputs/results_v1_6fontes/` e os gráficos novos
 
 ## Pendências
 
-- **Transformers** (BERTimbau e mDeBERTa): rodar na v2 e medir o acerto no PEUL e no D&amp;G. Esse é o teste
-  que diz se o transformer capta idade e não só a fonte.
+- **Transformer:** feito. Só o BERTimbau é avaliado (treinado na v2, com acerto no PEUL e no D&amp;G); o
+  mDeBERTa ficou fora do escopo.
 - **Relatório principal** (`relatorio_textage_pt.pdf`, `scripts/gerar_relatorio_pdf.py`): o texto descreve a
   v1, mas `outputs/results/` agora tem os resultados da v2 (os da v1 estão em `outputs/results_v1_6fontes/`).
   Antes de regenerar esse PDF, é preciso decidir se ele fica como registro da v1 ou passa a descrever a v2.
   A v2 já tem relatório próprio: `scripts/gerar_relatorio_v2_pdf.py` → `outputs/relatorio/relatorio_dataset_v2.pdf`.
-- **Artigo** (`docs/artigo/artigo.tex`): escrito sobre a v1 (6 fontes, 120.368 linhas). Falta incluir
+- **Artigo** (`docs/artigo/artigo.tex`): feito. Reescrito para a v2 (9 fontes, 128.790 linhas), com
   Olimpíada, PEUL e SP2010, os tetos e os resultados da v2.
 - **`data/variantes/`** foi exportado a partir da v1. A referência agora é a v2 oficial (`data/final/`).
 

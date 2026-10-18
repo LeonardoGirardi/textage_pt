@@ -305,8 +305,8 @@ def secao_proximos():
         "menores e maiores são da mesma época, mas entre fontes o modelo pode aprender época ou região.",
         "<b>Escrita adulta:</b> o B2W é a única fonte de escrita adulta; o efeito disso será testado à parte "
         "(fala × escrita).",
-        "<b>Transformers:</b> BERTimbau e mDeBERTa serão treinados uma vez, na v2, com acerto por fonte no teste. A "
-        "pergunta principal é se passam do acaso no PEUL-1980 e no D&amp;G.",
+        "<b>Transformer:</b> só o BERTimbau é avaliado, treinado uma vez na v2, com acerto por fonte no teste. A "
+        "pergunta principal é se passa do acaso no PEUL-1980 e no D&amp;G.",
     ])
 
 

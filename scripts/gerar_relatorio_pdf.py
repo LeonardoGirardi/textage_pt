@@ -359,7 +359,7 @@ def secao_ferramentas(d):
         ["PyYAML", v("PyYAML"), "Leitura do arquivo central de configuração (configs/config.yaml)"],
         ["openpyxl", v("openpyxl"), "Tabela de métricas do dataset em .xlsx"],
         ["PyTorch", v("torch"), "Treino do transformer"],
-        ["Hugging Face Transformers", v("transformers"), "BERTimbau (e mDeBERTa, previsto): tokenizador, modelo e Trainer"],
+        ["Hugging Face Transformers", v("transformers"), "BERTimbau: tokenizador, modelo e Trainer"],
         ["Hugging Face Accelerate / Datasets", f"{v('accelerate')} / {v('datasets')}", "Dependências do Trainer"],
         ["Google Colab (GPU T4)", "n/d", "Ambiente previsto para o treino completo do transformer"],
         ["ReportLab", v("reportlab"), "Geração deste PDF"],
@@ -1087,7 +1087,6 @@ def secao_pendencias():
         "<b>Treino completo do BERTimbau</b> (84 mil textos, 3 épocas) na GPU (Colab T4 ou RTX 3050).",
         "<b>LOSO no transformer</b> (6 treinos): verifica se um modelo contextual também depende da fonte. É o "
         "principal experimento pendente.",
-        "<b>mDeBERTa</b> como segundo transformer (opcional, comparação).",
         "<b>Enviar o dataset ao orientador</b> (splits de treino, validação e teste + dicionário de colunas).",
         "Levar a síntese da Seção 8 para uma seção de “lições para construção de corpora de idade” no artigo.",
     ])
