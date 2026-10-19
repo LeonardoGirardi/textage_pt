@@ -8,7 +8,7 @@ podem ser impressas em tons de cinza, formas de marcador diferentes para
 cada série.
 
   fig_f1_loso.pdf        F1 macro (validação) × média LOSO, todos os modelos
-  fig_etapas_construcao.pdf  F1 e LOSO na etapa de 6 fontes e na composição final, TF-IDF
+  fig_etapas_construcao.pdf  F1 e LOSO nas etapas de 6 e 9 fontes e na composição final (8 fontes), TF-IDF
   fig_idade_na_fonte.pdf ROC-AUC dentro do mesmo gênero (B2W, D&G, PEUL)
   fig_composicao.pdf     entradas por fonte e classe
   fig_comprimento.pdf    comprimento em palavras, por classe e por fonte
@@ -87,7 +87,7 @@ def ler_auc(path: Path) -> list:
 
 
 def fig_f1_loso():
-    tfidf = pd.read_csv(RES / "dataset_oficial/v2.csv")
+    tfidf = pd.read_csv(RES / "dataset_oficial/v3.csv")
     atrib = pd.read_csv(RES / "atributos_linguisticos/comparacao_algoritmos.csv")
     bert_norm = pd.read_csv(RES / "transformer_bert-base-portuguese-cased_normalizado/loso.csv")
     bert_orig = pd.read_csv(RES / "transformer_bert-base-portuguese-cased/loso.csv")
@@ -105,8 +105,10 @@ def fig_f1_loso():
                edgecolor="white", linewidth=0.8, label="TF-IDF", zorder=3)
     ax.scatter(atrib["f1_val"], atrib["loso_media"], s=42, marker="s", color=LARANJA,
                edgecolor="white", linewidth=0.8, label="Atributos linguísticos", zorder=3)
-    # RL e SVM sobre atributos caem quase no mesmo ponto: um rótulo acima, outro abaixo
-    deslocamento = {("atrib", "RL"): (5, 3), ("atrib", "SVM"): (5, -9)}
+    # pontos quase sobrepostos: RL e SVM sobre atributos (um acima, outro abaixo); NB e RF do TF-IDF à esquerda,
+    # para não cobrir RL do TF-IDF e RF dos atributos
+    deslocamento = {("atrib", "RL"): (5, 3), ("atrib", "SVM"): (5, -9), ("tfidf", "NB"): (-17, -3),
+                    ("tfidf", "RF"): (-16, -3)}
     for df, col_y, rep in [(tfidf, "loso_media_todas", "tfidf"), (atrib, "loso_media", "atrib")]:
         for _, r in df.iterrows():
             sigla = siglas[r["algoritmo"]]
@@ -124,7 +126,7 @@ def fig_f1_loso():
 
     ax.set_xlabel("F1 macro na validação (todas as fontes no treino)")
     ax.set_ylabel("Média do acerto no leave-one-source-out")
-    ax.set_xlim(0.48, 0.92)
+    ax.set_xlim(0.45, 0.9)
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.2f}".replace(".", ",")))
     ax.set_ylim(0.3, 0.75)
     ax.legend(loc="upper left", fontsize=7.5, handletextpad=0.3)
@@ -132,24 +134,29 @@ def fig_f1_loso():
 
 
 def fig_etapas_construcao():
-    seis = pd.read_csv(RES / "dataset_oficial/v1_6fontes.csv").set_index("algoritmo")
-    nove = pd.read_csv(RES / "dataset_oficial/v2.csv").set_index("algoritmo")
+    etapas = {"6 fontes": "v1_6fontes", "9 fontes": "v2", "8 fontes\n(final)": "v3"}
+    vs = [pd.read_csv(RES / f"dataset_oficial/{v}.csv").set_index("algoritmo") for v in etapas.values()]
+    # LOSO médio nas 5 fontes presentes nas três etapas (as 6 da etapa inicial sem o Essay-BR)
+    comuns = ["CHILDES-PT", "Redações do 5º ano", "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática"]
+    for v in vs:
+        v["loso_comuns"] = v[[f"loso_{f}" for f in comuns]].mean(axis=1)
     cores = {"Naive Bayes": AZUL, "Regressão Logística": LARANJA, "SVM linear": AQUA, "Random Forest": AMARELO}
     marcas = {"Naive Bayes": "o", "Regressão Logística": "s", "SVM linear": "D", "Random Forest": "^"}
 
-    fig, axes = plt.subplots(1, 2, figsize=(5.6, 2.8), sharey=False)
-    paineis = [("f1_val", "F1 macro na validação"), ("loso_media_originais", "Média LOSO (6 fontes da etapa intermediária)")]
+    fig, axes = plt.subplots(1, 2, figsize=(5.8, 2.8), sharey=False)
+    paineis = [("f1_val", "F1 macro na validação"), ("loso_comuns", "Média LOSO (5 fontes presentes nas 3 etapas)")]
     for ax, (col, titulo) in zip(axes, paineis):
         estilo(ax)
         for alg in cores:
-            ys = [seis.loc[alg, col], nove.loc[alg, col]]
-            ax.plot([0, 1], ys, color=cores[alg], linewidth=2, marker=marcas[alg], markersize=6,
+            ys = [v.loc[alg, col] for v in vs]
+            ax.plot(range(len(vs)), ys, color=cores[alg], linewidth=2, marker=marcas[alg], markersize=6,
                      markeredgecolor="white", label=alg)
-        ax.set_xticks([0, 1], ["6 fontes", "9 fontes"])
-        ax.set_xlim(-0.25, 1.25)
+        ax.set_xticks(range(len(vs)), list(etapas))
+        ax.set_xlim(-0.3, len(vs) - 0.7)
         ax.set_title(titulo, fontsize=9, color=TINTA, pad=6)
-    axes[0].set_ylim(0.78, 0.93)
-    axes[1].set_ylim(0.2, 0.55)
+    for ax, col in zip(axes, ["f1_val", "loso_comuns"]):
+        vals = pd.concat([v[col] for v in vs])
+        ax.set_ylim(vals.min() - 0.03, vals.max() + 0.03)
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=7.5, bbox_to_anchor=(0.5, -0.07),
                handletextpad=0.3, columnspacing=1.0)
@@ -305,11 +312,12 @@ def fig_atributos_fonte(df, classe_fonte, ordem):
 
 
 # Etapas da escolha das fontes (metadados, não dependem dos resultados).
-# Cada fonte: (nome, modalidade, classes presentes, incorporada?). "menor-" marca a classe com menos de 5% da fonte.
+# Cada fonte: (nome, modalidade, classes presentes, situação). "menor-" marca a classe com menos de 5% da fonte.
+# Situação: True = no conjunto final; False = avaliada e não incorporada; "retirada" = não mantida no conjunto final.
 ETAPAS_FONTES = [
     ("Etapa 1", "conjunto inicial", [
         ("CHILDES-PT", "fala", ["menor"], True),
-        ("Essay-BR", "escrita", ["menor"], True),
+        ("Essay-BR", "escrita", ["menor"], "retirada"),
         ("Redações do 5º ano", "escrita", ["menor"], True),
         ("B2W-Reviews01", "escrita", ["menor-", "maior"], True),
     ]),
@@ -326,7 +334,7 @@ ETAPAS_FONTES = [
 ]
 
 
-def fig_fontes():
+def fig_fontes(df):
     from matplotlib.patches import FancyBboxPatch
 
     fig, ax = plt.subplots(figsize=(6.3, 2.05))
@@ -353,15 +361,16 @@ def fig_fontes():
         caixa(x, w, etapa, sub)
         y = topo - 12.5
         for nome, modal, classes, entrou in fontes:
-            cor_txt = TINTA if entrou else CINZA
+            cor_txt = TINTA if entrou is True else CINZA
             marca = ""
             prefixo = "+ " if i == 1 else ""
             ax.text(x + 6.0, y, f"{marca}{prefixo}{nome}", ha="left", va="center", fontsize=6.5, color=cor_txt)
-            ax.text(x + 6.0, y - 2.9, modal if entrou else "não incorporada", ha="left", va="center",
+            sub_txt = {True: modal, False: "não incorporada", "retirada": "não mantida"}[entrou]
+            ax.text(x + 6.0, y - 2.9, sub_txt, ha="left", va="center",
                     fontsize=5.8, color=CINZA, style="italic")
             for k, c in enumerate(classes):  # pontos de classe à esquerda do nome
                 xp = x + 2.0 + k * 2.2
-                if entrou:
+                if entrou is True:
                     tam = 8 if c.endswith("-") else 22
                     ax.scatter([xp], [y - 0.8], s=tam, color=COR_CLASSE[c.rstrip("-")], edgecolor="white",
                                linewidth=0.6, zorder=3)
@@ -375,9 +384,10 @@ def fig_fontes():
 
     xf, wf = xs[3], larguras[3]
     caixa(xf, wf, "Conjunto final", "", destaque=True, centro=True)
-    for j, (txt, tam, cor) in enumerate([("9 fontes", 9, TINTA), ("128.790", 9, TINTA), ("entradas", 7, TINTA_2),
-                                         ("4 de escrita", 6, TINTA_2), ("4 de fala", 6, TINTA_2),
-                                         ("1 de fala e escrita", 6, TINTA_2)]):
+    modal = pd.Series({f: MODALIDADE[f] for f in df["source"].unique()}).value_counts()
+    linhas = [(f"{df['source'].nunique()} fontes", 9, TINTA), (num(len(df)), 9, TINTA), ("entradas", 7, TINTA_2)]
+    linhas += [(f"{modal.get(m, 0)} de {m}", 6, TINTA_2) for m in ["escrita", "fala", "fala e escrita"]]
+    for j, (txt, tam, cor) in enumerate(linhas):
         ax.text(xf + wf / 2, topo - 10 - j * 4.6 - (1.5 if j >= 3 else 0), txt, ha="center", va="center",
                 fontsize=tam, color=cor, fontweight="bold" if j < 2 else "normal")
 
@@ -389,11 +399,11 @@ def fig_fontes():
 
 
 def main():
-    fig_fontes()
+    dados = ler_dados()
+    fig_fontes(dados[0])
     fig_f1_loso()
     fig_etapas_construcao()
     fig_idade_na_fonte()
-    dados = ler_dados()
     fig_composicao(*dados)
     fig_comprimento(*dados)
     fig_atributos_fonte(*dados)

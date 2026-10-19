@@ -31,19 +31,13 @@ except ImportError:
 # CHILDES-PT cobre crianças até ~12 anos (seção 6.1)
 MAX_AGE_YEARS = 12
 
-# Corte de balanceamento (22/09/2026, pedido do orientador): reduzido por
-# amostragem aleatória (seed fixa) para compor, junto com Essay-BR (30k)
-# e as fontes pequenas de idade real (Redações, DG, B2W e C-ORAL
-# minoritários ≈ 9,8k), o alvo combinado de ~60k para a classe Menor —
-# ver nota equivalente em collect_essay_br.py e collect_b2w.py
-# (MAX_OF_AGE_ROWS, do lado Adulto). Corte aqui é ANTES do filtro de
-# comprimento por tokens reais (via spaCy) do pipeline principal
-# (build_and_explore.py / clean_text.py), que é mais rígido que o filtro
-# ingênuo (str.split()) usado nesta função — fala infantil tem muita
-# utterance monossilábica que passa aqui mas cai lá. 27k compensa essa
-# perda (~23% observada empiricamente) para chegar perto de 20k reais.
-MAX_ROWS = 27_000
-RANDOM_SEED = 42
+# Só português brasileiro (19/10/2026, v0.3.0): o CHILDES Portuguese mistura
+# corpora do Brasil (AlegreLong, AlegreX, Florianopolis) e de Portugal
+# (Santos, PereiraFreitas, CCF). O corpus vem do 2º campo do @ID. Os
+# corpora brasileiros entram inteiros: o corte de 27 mil da v0.2.0 (que
+# amostrava os dois países juntos) saiu. Teste da decisão em
+# scripts/testar_sem_essay_ptpt.py.
+CORPORA_PTPT = {"Santos", "PereiraFreitas", "CCF"}
 
 # Regex para o cabeçalho @ID do CHAT: ex. "@ID: pt|corpus|CHI|2;06.11|female|..."
 # Captura "years;months" antes do opcional ".days"
@@ -74,6 +68,15 @@ def _extract_age_months_from_cha(filepath: Path) -> int | None:
                         return years * 12 + months
     except Exception:
         pass
+    return None
+
+
+def _corpus_from_cha(filepath: Path) -> str | None:
+    """Nome do corpus CHILDES (2º campo do @ID), ex.: "@ID: por|Santos|CHI|..." → "Santos"."""
+    with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            if line.startswith("@ID"):
+                return line.split("|")[1]
     return None
 
 
@@ -148,8 +151,13 @@ def collect_childes(raw_dir: str = "data/raw/childes_pt",
     records = []
     sem_idade = 0
     descartados_idade = 0
+    descartados_ptpt = 0
 
     for cha_file in cha_files:
+        if _corpus_from_cha(cha_file) in CORPORA_PTPT:
+            descartados_ptpt += 1
+            continue
+
         # Idade extraída direto do @ID (independente da versão do pylangacq)
         age_months = _extract_age_months_from_cha(cha_file)
         if age_months is None or age_months <= 0:
@@ -188,7 +196,7 @@ def collect_childes(raw_dir: str = "data/raw/childes_pt",
                 "underage":  True,
                 "age":       age_years,
                 "source":    "childes_pt",
-                "language":  "pt",
+                "language":  "pt-BR",
                 "group_id":  group_id,
             })
             n_extracted += 1
@@ -208,18 +216,11 @@ def collect_childes(raw_dir: str = "data/raw/childes_pt",
     # Remoção de duplicatas conforme seção 6.3
     df = df.drop_duplicates(subset=["text"]).reset_index(drop=True)
 
-    # Corte de balanceamento (ver nota no topo do módulo): reduz por
-    # amostragem aleatória até MAX_ROWS.
-    n_antes = len(df)
-    if n_antes > MAX_ROWS:
-        df = df.sample(n=MAX_ROWS, random_state=RANDOM_SEED).reset_index(drop=True)
-        print(f"\n✂️  Corte de balanceamento: {n_antes:,} → {MAX_ROWS:,} "
-              f"(amostragem aleatória, seed={RANDOM_SEED})")
-
     print(f"\n{'='*50}")
     print(f"Total de entradas      : {len(df):,}")
     print(f"Arquivos sem idade     : {sem_idade:,}")
     print(f"Arquivos descartados   : {descartados_idade:,} (idade > {MAX_AGE_YEARS} anos)")
+    print(f"Arquivos PT-PT fora    : {descartados_ptpt:,} ({', '.join(sorted(CORPORA_PTPT))})")
     if df["age"].notna().any():
         print(f"Faixa etária           : {int(df['age'].min())}-{int(df['age'].max())} anos")
     print(f"{'='*50}")

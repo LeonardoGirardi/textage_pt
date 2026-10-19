@@ -1368,6 +1368,20 @@ com múltiplas faixas etárias dentro do mesmo gênero textual, de modo a
 não reproduzir a possível confusão com o gênero textual observada
 neste trabalho em uma tarefa com mais classes.
 
+Outra possibilidade é o treino adversário de domínio, como a
+DANN\footnote{\textit{Domain-Adversarial Neural Network}: rede treinada para a tarefa principal e, ao mesmo tempo, para dificultar que um classificador auxiliar identifique o domínio de origem de cada entrada.}
+\cite{ganin:2016}, tomando a fonte como domínio. Como fonte e classe
+estão fortemente associadas no conjunto construído, uma representação
+pouco informativa sobre a fonte pode perder também a informação de
+idade, de modo que essa abordagem tende a depender da ampliação do
+conjunto de dados com fontes em que menores e adultos produzam o mesmo
+gênero textual, ou de variantes em que o classificador auxiliar seja
+condicionado à classe. Além disso, métodos desse tipo nem sempre
+superam o treino convencional em generalização de domínio
+\cite{gulrajani:2021}, e eventuais ganhos precisariam ser verificados
+pelo protocolo \textit{leave-one-source-out} e pelas fontes em que a
+idade varia dentro do mesmo gênero textual.
+
 
 \bibliographystyle{sbc}
 \bibliography{referencias}

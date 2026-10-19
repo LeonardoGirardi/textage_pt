@@ -109,7 +109,7 @@ repete os mesmos 5 splits medindo essas métricas na **validação**. Os resulta
   de idade no mesmo gênero na escolha dos tetos; o PEUL não entra nela.
 
 **Hipótese para um experimento à parte (fala × escrita):** o B2W é a única fonte de *escrita* adulta. Por
-isso o LOSO dele pode medir sobretudo o salto de modalidade. Ainda não foi testado isoladamente.
+isso o LOSO dele pode medir sobretudo o salto de modalidade. Testada na v0.3.0 (ver a seção da v0.3.0).
 
 ## Split (70/15/15, agrupado e estratificado por fonte × classe)
 
@@ -191,3 +191,67 @@ python scripts/avaliar_dataset_oficial.py      # v2 (~8 min)
 python scripts/avaliar_dataset_oficial.py --dados data/final_v1_6fontes --nome v1_6fontes
 python scripts/gerar_graficos.py
 ```
+
+## v0.3.0 (19/10/2026): sem Essay-BR e sem o português europeu do CHILDES
+
+**O que mudou:**
+- **Essay-BR fora** (`configs/config.yaml`; o coletor e o CSV processado continuam). A classe dele era presumida
+  (redações do ensino médio, sem idade do autor).
+- **CHILDES só com corpora brasileiros** (AlegreLong, AlegreX, Florianopolis). Santos, PereiraFreitas e CCF são
+  de Portugal e eram ~76% do CHILDES da v0.2.0. O corpus vem do `@ID` de cada `.cha`
+  (`src/collection/collect_childes_pt.py`). Sem o PT-PT, o corte de 27 mil saiu e os corpora brasileiros entram
+  inteiros.
+- **Tetos:** as 4 fontes de maiores com o mesmo teto, 9.600 (nível que iguala as classes).
+- A v0.2.0 está em `data/final_v2_9fontes/`, com resultados e gráficos em `outputs/results_v2_9fontes/` e
+  `outputs/plots_v2_9fontes/`.
+
+**Escolha dos tetos (`scripts/testar_sem_essay_ptpt.py`, 5 splits, validação):** sem o Essay-BR e o PT-PT, o lado
+menor cai para ~41 mil. Média de NB, RL e SVM:
+
+| Config | F1 | LOSO médio (8 comuns) | D&G | PEUL |
+|---|---|---|---|---|
+| v0.2.0 (referência) | 0,827 | 0,490 | 0,605 | 0,574 |
+| A. tetos da v0.2.0 (61/39) | 0,797 | 0,503 | 0,605 | 0,583 |
+| A + pesos de classe | 0,796 | 0,554 | 0,628 | 0,585 |
+| B. B2W em 7,4 mil (50/50) | 0,765 | 0,507 | 0,608 | 0,582 |
+| **C. maiores nivelados em 9,6 mil (50/50)** | 0,767 | 0,506 | 0,613 | 0,588 |
+
+- **Decisão: C.** Dataset publicado balanceado, sem precisar de pesos nos modelos. Em relação a A, ganha um pouco em
+  D&G, PEUL e LOSO. Os pesos de classe teriam o melhor D&G, mas exigiriam explicar a ponderação em todos os modelos.
+- **Sem o PT-PT, o CHILDES deixa de ser um atalho:** o acerto no CHILDES com ele no treino cai de 0,92 para 0,77–0,80,
+  e o LOSO dele sobe de 0,42 para 0,52–0,54.
+
+**Composição:** 82.922 entradas no split (41.455 maiores, 41.467 menores), 8 fontes. Split 69,5 / 14,7 / 15,8, com
+classes perto de 50/50 em cada partição. O PEUL fica em 68/13,5/18 (grupos = falantes). Nenhum grupo em mais de uma
+partição.
+
+**Resultados (TF-IDF, `outputs/results/dataset_oficial/v3.*`):**
+
+| Algoritmo | F1 val v2 | F1 val v3 | LOSO médio (todas) v2 | v3 |
+|---|---|---|---|---|
+| Naive Bayes | 0,815 | 0,746 | 0,428 | 0,499 |
+| Regressão Logística | 0,828 | 0,754 | 0,476 | 0,489 |
+| SVM linear | 0,824 | 0,747 | 0,503 | 0,528 |
+| Random Forest | 0,817 | 0,738 | 0,445 | 0,428 |
+
+Todos os experimentos do artigo foram rodados de novo na v0.3.0. O BERTimbau (texto original e normalizado,
+treino completo e LOSO) roda no Python do Windows com ROCm.
+
+**Hipótese fala × escrita (`scripts/experimento_modalidade_escrita.py`, 19/10/2026, validação, média de NB, RL e
+SVM):** as três fontes só escritas avaliadas no LOSO normal, no LOSO subamostrado ao mesmo tamanho e num treino sem
+nenhuma fonte só escrita (só fala e D&G).
+
+| Fonte (classe) | Acerto LOSO | LOSO mesmo tamanho | Sem escrita exclusiva | % prevista menor (LOSO → sem escrita) |
+|---|---|---|---|---|
+| B2W (maior) | 0,511 | 0,491 | **0,912** | 49% → 6% |
+| Olimpíada (menor) | 0,190 | 0,186 | 0,132 | 19% → 13% |
+| Redações do 5º ano (menor) | 0,796 | 0,775 | 0,524 | 80% → 52% |
+
+- **O B2W muda de lado com a composição do treino:** quando toda a escrita do treino é de menores (LOSO), metade do
+  B2W vai para "menor"; sem escrita no treino, só 6%. O tamanho do treino não explica (controle ≈ LOSO).
+- **Sem escrita no treino, toda a escrita tende a "maior":** a Olimpíada cai para 13% e as Redações para 52%. O
+  modelo treinado em fala parece associar texto escrito a adulto (a fala de menores no treino é sobretudo infantil).
+- **Há uma ordem compatível com a idade:** % prevista como menor Redações (52%) > Olimpíada (13%) > B2W (6%). É um
+  indício fraco de sinal de idade entre as fontes escritas, misturado ao efeito da modalidade.
+- **Leitura:** o acerto das fontes só escritas no LOSO depende de para que classe a escrita aponta no treino,
+  o que é compatível com a hipótese de que o LOSO dessas fontes mede em boa parte a modalidade/gênero.

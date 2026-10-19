@@ -12,7 +12,8 @@ ex.: data/final_v1_6fontes/) com o mesmo protocolo, para comparar versões:
 Usa só o split salvo (não rebalanceia nada), para medir o dataset como ele é.
 
 Uso:
-    python scripts/avaliar_dataset_oficial.py                                   # data/final (v2)
+    python scripts/avaliar_dataset_oficial.py                                   # data/final (v3)
+    python scripts/avaliar_dataset_oficial.py --dados data/final_v2_9fontes --nome v2
     python scripts/avaliar_dataset_oficial.py --dados data/final_v1_6fontes --nome v1_6fontes
 
 Gera: outputs/results/dataset_oficial/<nome>.{txt,csv}
@@ -37,7 +38,7 @@ OUT_DIR = Path("outputs/results/dataset_oficial")
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dados", default="data/final")
-    ap.add_argument("--nome", default="v2")
+    ap.add_argument("--nome", default="v3")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
@@ -71,7 +72,8 @@ def main():
         print(f"  [{args.nome}] rodada '{rodada}' ok ({time.perf_counter() - t0:.0f}s)", flush=True)
 
     df = pd.DataFrame(res).T
-    df["loso_media_originais"] = df[[f"loso_{f}" for f in ORIGINAIS]].mean(axis=1)
+    # fontes da v1 presentes na versão (a v3 não tem o Essay-BR: 5 das 6)
+    df["loso_media_originais"] = df[[f"loso_{f}" for f in ORIGINAIS if f in fontes]].mean(axis=1)
     df["loso_media_todas"] = df[[f"loso_{f}" for f in fontes]].mean(axis=1)
     lead = ["f1_val", "f1_test", "loso_media_originais", "loso_media_todas"]
     df = df[lead + [f"loso_{f}" for f in fontes] + [f"teste_{f}" for f in fontes]]
@@ -85,7 +87,7 @@ def main():
            f"TF-IDF max_features={max_features:,}, ngram_range={ngram_range}", "",
            "--- composição (menor / total por split) ---", comp.to_string(), "",
            "f1_val / f1_test = F1 macro com o treino inteiro; loso_<fonte> = acerto na validação da fonte quando ela "
-           "sai do treino; loso_media_originais = média nas 6 fontes da v1; teste_<fonte> = acerto por fonte no teste", "",
+           "sai do treino; loso_media_originais = média nas fontes da v1 presentes; teste_<fonte> = acerto por fonte no teste", "",
            "=== resumo ===", df[lead].to_string(float_format="%.3f"), "",
            "=== leave-one-source-out ===", df[[f"loso_{f}" for f in fontes]].to_string(float_format="%.3f"), "",
            "=== acerto por fonte no teste (treino inteiro) ===",

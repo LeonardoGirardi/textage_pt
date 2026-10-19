@@ -45,7 +45,7 @@ SEQ_AZUL = LinearSegmentedColormap.from_list(
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.fontes import FONTES_V1, TODAS_FONTES  # noqa: E402
 
-FONTES = TODAS_FONTES  # 9 fontes do dataset v0.2.0; FONTES_V1 = as 6 da v0.1.0 (testes em memória sobre a v1)
+FONTES = TODAS_FONTES  # 8 fontes do dataset v0.3.0; FONTES_V1 = as 6 da v0.1.0 (testes em memória sobre a v1)
 CURTO = {"CHILDES-PT": "CHILDES", "Essay-BR": "Essay-BR", "Redações do 5º ano": "Redações 5º",
          "B2W-Reviews": "B2W", "C-ORAL-BRASIL": "C-ORAL", "Discurso & Gramática": "D&G",
          "Olimpíada": "Olimpíada", "SP2010": "SP2010", "PEUL-1980": "PEUL"}
@@ -763,7 +763,7 @@ def transformer_teste_e_loso():
     """BERTimbau (texto original e normalizado) x modelos clássicos: acerto no teste por fonte e LOSO."""
     d = RES / "transformer_bert-base-portuguese-cased"
     dn = RES / "transformer_bert-base-portuguese-cased_normalizado"
-    p_cl = RES / "dataset_oficial/v2.csv"
+    p_cl = RES / "dataset_oficial/v3.csv"
     if not existe(d / "loso.csv", d / "predicoes_teste.csv", p_cl):
         return
     cl = pd.read_csv(p_cl, index_col=0)
@@ -821,11 +821,12 @@ def transformer_teste_e_loso():
 
     # 1) LOSO por fonte + média
     classicos = cl[[f"loso_{f}" for f in fontes]].T.set_axis(fontes)
-    classicos.loc["Média (9 fontes)"] = classicos.mean()
+    media = f"Média ({len(fontes)} fontes)"
+    classicos.loc[media] = classicos.mean()
     bert = {}
     for v, t in loso.items():
         bert[v] = t["acerto"].reindex(fontes)
-        bert[v].loc["Média (9 fontes)"] = bert[v].mean()
+        bert[v].loc[media] = bert[v].mean()
     fig, ax = plt.subplots(figsize=(10, 5.4))
     pontos(ax, classicos, bert)
     ax.axhline(0.5, color=GRADE, linewidth=1)
@@ -867,8 +868,8 @@ def transformer_teste_e_loso():
            pad=30)
     salvar(fig, "transformer_bert-base-portuguese-cased", "teste_por_fonte_vs_classicos")
     INDICE["transformer_bert-base-portuguese-cased"] = (
-        "Transformer (BERTimbau, treino completo na v2): curva de loss e métricas por época; acerto no teste por "
-        "fonte e leave-one-source-out comparados com NB, LR, SVM e RF (outputs/results/dataset_oficial/v2.csv), "
+        "Transformer (BERTimbau, treino completo na v3): curva de loss e métricas por época; acerto no teste por "
+        "fonte e leave-one-source-out comparados com NB, LR, SVM e RF (outputs/results/dataset_oficial/v3.csv), "
         "com o texto original (anel) e normalizado como a entrada dos clássicos (ponto cheio); % previsto menor x "
         "% real no LOSO.")
 
@@ -1124,40 +1125,46 @@ def olimpiada_sem_essay_br():
 
 
 def dataset_oficial():
-    """v1 (6 fontes) x v2 (9 fontes, com tetos): scripts/avaliar_dataset_oficial.py."""
-    p1, p2 = RES / "dataset_oficial/v1_6fontes.csv", RES / "dataset_oficial/v2.csv"
-    if not existe(p1, p2):
+    """v1 (6 fontes) x v2 (9 fontes) x v3 (8 fontes, sem Essay-BR e PT-PT): scripts/avaliar_dataset_oficial.py."""
+    ps = {"v1 (6 fontes)": RES / "dataset_oficial/v1_6fontes.csv", "v2 (9 fontes)": RES / "dataset_oficial/v2.csv",
+          "v3 (8 fontes)": RES / "dataset_oficial/v3.csv"}
+    if not existe(*ps.values()):
         return
-    v1, v2 = pd.read_csv(p1, index_col=0), pd.read_csv(p2, index_col=0)
-    algos = list(v1.index)
+    vs = {k: pd.read_csv(p, index_col=0) for k, p in ps.items()}
+    v3 = vs["v3 (8 fontes)"]
+    algos = list(v3.index)
     pasta = "dataset_oficial"
+    # LOSO médio nas fontes presentes nas três versões (as 6 da v1 sem o Essay-BR)
+    comuns = [f for f in FONTES_V1 if f != "Essay-BR"]
+    for v in vs.values():
+        v["loso_media_comuns"] = v[[f"loso_{f}" for f in comuns]].mean(axis=1)
 
-    # 01 — F1 no teste e LOSO médio (6 originais), v1 x v2, por algoritmo
+    # 01 — F1 no teste e LOSO médio (5 fontes comuns), por versão e algoritmo
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.6), sharey=True)
     for ax, (col, tit) in zip(axes, [("f1_test", "F1 macro no teste"),
-                                     ("loso_media_originais", "Acerto na fonte excluída (LOSO, média das 6 originais)")]):
-        barras(ax, algos, {"v1 (6 fontes)": (v1.loc[algos, col].values, AZUL),
-                           "v2 (9 fontes, com tetos)": (v2.loc[algos, col].values, LARANJA)})
+                                     ("loso_media_comuns", "Acerto na fonte excluída (LOSO, média das 5 fontes comuns)")]):
+        barras(ax, algos, {k: (v.loc[algos, col].values, cor)
+                           for (k, v), cor in zip(vs.items(), [AZUL, LARANJA, AQUA])})
         legenda_topo(ax)
         titulo(ax, tit)
     rotulos(axes[0], y="Métrica")
-    salvar(fig, pasta, "01_v1_vs_v2")
+    salvar(fig, pasta, "01_v1_v2_v3")
 
-    # 02 — acerto por fonte no teste (v2), todas as fontes
-    fontes = [c.removeprefix("teste_") for c in v2.columns if c.startswith("teste_")]
+    # 02 — acerto por fonte no teste (v3), todas as fontes
+    fontes = [c.removeprefix("teste_") for c in v3.columns if c.startswith("teste_")]
     curto = {**CURTO, "Olimpíada": "Olimpíada", "PEUL-1980": "PEUL-1980", "SP2010": "SP2010"}
     fig, ax = plt.subplots(figsize=(12, 3.4))
-    heatmap(ax, v2[[f"teste_{f}" for f in fontes]].values, algos, [curto[f] for f in fontes])
-    titulo(ax, "v2: acerto por fonte no teste (treino com todas as fontes)")
-    salvar(fig, pasta, "02_acerto_teste_por_fonte_v2")
+    heatmap(ax, v3[[f"teste_{f}" for f in fontes]].values, algos, [curto[f] for f in fontes])
+    titulo(ax, "v3: acerto por fonte no teste (treino com todas as fontes)")
+    salvar(fig, pasta, "02_acerto_teste_por_fonte_v3")
 
-    # 03 — LOSO por fonte (v2), todas as fontes
+    # 03 — LOSO por fonte (v3), todas as fontes
     fig, ax = plt.subplots(figsize=(12, 3.4))
-    heatmap(ax, v2[[f"loso_{f}" for f in fontes]].values, algos, [curto[f] for f in fontes])
-    titulo(ax, "v2: acerto na fonte quando ela sai do treino (leave-one-source-out)")
-    salvar(fig, pasta, "03_loso_por_fonte_v2")
-    INDICE[pasta] = ("Dataset oficial v1 (6 fontes) x v2 (9 fontes, tetos por fonte × classe, split estratificado por "
-                     "fonte): F1 no teste, LOSO médio e acerto por fonte.")
+    heatmap(ax, v3[[f"loso_{f}" for f in fontes]].values, algos, [curto[f] for f in fontes])
+    titulo(ax, "v3: acerto na fonte quando ela sai do treino (leave-one-source-out)")
+    salvar(fig, pasta, "03_loso_por_fonte_v3")
+    INDICE[pasta] = ("Dataset oficial v1 (6 fontes) x v2 (9 fontes) x v3 (8 fontes, sem Essay-BR e sem o PT-PT do "
+                     "CHILDES, maiores nivelados): F1 no teste, LOSO médio nas 5 fontes comuns e acerto por fonte.")
 
 
 def tetos():
@@ -1259,6 +1266,40 @@ def tetos_seeds():
                                                   "desvio e diferença para a v2 atual dentro de cada split).")
 
 
+def sem_essay_ptpt():
+    """Sem Essay-BR e sem o PT-PT do CHILDES: tetos do lado maior (scripts/testar_sem_essay_ptpt.py)."""
+    p = RES / "sem_essay_ptpt/sem_essay_ptpt.csv"
+    if not existe(p):
+        return
+    df = pd.read_csv(p)
+    metricas = {"f1_val": ("F1 macro (validação)", AZUL),
+                "loso_media_comuns": ("LOSO médio (8 fontes comuns)", LARANJA),
+                "val_Discurso & Gramática": ("D&G na validação", AQUA),
+                "val_PEUL-1980": ("PEUL na validação", AMARELO)}
+    nomes = {"R_v2_atual": "v2 atual\n(referência)", "A_tetos_atuais": "A. tetos\natuais (61/39)",
+             "A_pesos": "A + pesos\nde classe", "B_b2w_reduzido": "B. B2W\nreduzido",
+             "C_maior_nivelado": "C. maiores\nnivelados (escolhida)"}
+    n_seeds = df["seed"].nunique()
+    por_seed = df.groupby(["config", "seed"])[list(metricas)].mean()
+    media, desvio = por_seed.groupby("config").mean().reindex(nomes), por_seed.groupby("config").std().reindex(nomes)
+
+    fig, ax = plt.subplots(figsize=(12, 4.8))
+    barras(ax, list(nomes.values()), {r: (media[m].values, cor) for m, (r, cor) in metricas.items()},
+           rotulo_valores=False)
+    largura = 0.8 / len(metricas)
+    for i, m in enumerate(metricas):
+        pos = np.arange(len(media)) - 0.4 + largura * (i + 0.5)
+        ax.errorbar(pos, media[m].values, yerr=desvio[m].values, fmt="none", ecolor=TEXTO, elinewidth=1, capsize=3)
+        for px, v in zip(pos, media[m].values):
+            ax.text(px, v + desvio[m].max() + 0.015, f"{v:.2f}", ha="center", va="bottom", fontsize=7, color=TEXTO2)
+    ax.legend(frameon=False, fontsize=8, labelcolor=TEXTO, loc="upper center", ncols=4)
+    rotulos(ax, y="Métrica (média de NB, LR e SVM)")
+    titulo(ax, f"Sem Essay-BR e sem PT-PT: tetos do lado maior em {n_seeds} splits (barra de erro = desvio)")
+    salvar(fig, "sem_essay_ptpt", "comparacao_configuracoes")
+    INDICE["sem_essay_ptpt"] = ("Teste da v0.3.0: dataset sem o Essay-BR e sem o português europeu do CHILDES, com "
+                                "4 formas de tratar o desbalanceamento (5 splits, validação). Escolhida a C.")
+
+
 def escrever_indice():
     linhas = ["# Gráficos: TextAge-PT", "",
               "Gerado por `scripts/gerar_graficos.py`. Uma pasta por experimento.", ""]
@@ -1276,7 +1317,7 @@ def main():
               comparacao_algoritmos_tfidf, curvas_aprendizado, varredura_max_features, remover_termos_de_fonte,
               vocab_compartilhado, ordem_palavras_embaralhada, idade_real_dentro_da_fonte, fala_informal,
               peso_b2w_menor, stopwords, sem_essay_br, reducao_essay_br, transformers, fontes_novas,
-              olimpiada_sem_essay_br, dataset_oficial, tetos, tetos_seeds,
+              olimpiada_sem_essay_br, dataset_oficial, tetos, tetos_seeds, sem_essay_ptpt,
               transformer_teste_e_loso]:
         print(f"▶ {f.__name__}")
         f()
