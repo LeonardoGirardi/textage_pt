@@ -13,6 +13,7 @@ cada série.
   fig_composicao.pdf     entradas por fonte e classe
   fig_comprimento.pdf    comprimento em palavras, por classe e por fonte
   fig_atributos_fonte.pdf  média de 4 atributos linguísticos por fonte, com a média de cada classe
+  fig_fontes.pdf         etapas da escolha das fontes, com modalidade, classe e tipo de idade de cada uma
 
 Uso:
     python scripts/gerar_figuras_artigo.py
@@ -303,7 +304,92 @@ def fig_atributos_fonte(df, classe_fonte, ordem):
     salvar(fig, "fig_atributos_fonte")
 
 
+# Etapas da escolha das fontes (metadados, não dependem dos resultados).
+# Cada fonte: (nome, modalidade, classes presentes, incorporada?). "menor-" marca a classe com menos de 5% da fonte.
+ETAPAS_FONTES = [
+    ("Etapa 1", "conjunto inicial", [
+        ("CHILDES-PT", "fala", ["menor"], True),
+        ("Essay-BR", "escrita", ["menor"], True),
+        ("Redações do 5º ano", "escrita", ["menor"], True),
+        ("B2W-Reviews01", "escrita", ["menor-", "maior"], True),
+    ]),
+    ("Etapa 2", "mais fontes de adultos", [
+        ("C-ORAL-BRASIL", "fala", ["menor-", "maior"], True),
+        ("Discurso & Gramática", "fala e escrita", ["menor", "maior"], True),
+    ]),
+    ("Etapa 3", "candidatas avaliadas", [
+        ("Olimpíada", "escrita", ["menor"], True),
+        ("PEUL-1980", "fala", ["menor", "maior"], True),
+        ("SP2010", "fala", ["maior"], True),
+        ("NURC-Recife", "fala", ["maior"], False),
+    ]),
+]
+
+
+def fig_fontes():
+    from matplotlib.patches import FancyBboxPatch
+
+    fig, ax = plt.subplots(figsize=(6.3, 2.05))
+    ax.set_xlim(0, 107.5)
+    ax.set_ylim(0, 40)
+    ax.axis("off")
+
+    larguras = [26, 30, 23, 20]
+    gap = 2.6
+    xs = [0.3]
+    for w in larguras[:-1]:
+        xs.append(xs[-1] + w + gap)
+    topo, base = 39, 1.5
+
+    def caixa(x, w, titulo, subtitulo, destaque=False, centro=False):
+        ax.add_patch(FancyBboxPatch((x, base), w, topo - base, boxstyle="round,pad=0,rounding_size=1.2",
+                                    facecolor="#f4f3f0" if destaque else "white", edgecolor=TINTA_2, linewidth=0.7))
+        ax.text(x + w / 2 if centro else x + 1.4, topo - 3.2, titulo, ha="center" if centro else "left",
+                va="center", fontsize=8, color=TINTA, fontweight="bold")
+        ax.text(x + 1.4, topo - 7.2, subtitulo, ha="left", va="center", fontsize=6.5, color=TINTA_2, style="italic")
+
+    for i, (etapa, sub, fontes) in enumerate(ETAPAS_FONTES):
+        x, w = xs[i], larguras[i]
+        caixa(x, w, etapa, sub)
+        y = topo - 12.5
+        for nome, modal, classes, entrou in fontes:
+            cor_txt = TINTA if entrou else CINZA
+            marca = ""
+            prefixo = "+ " if i == 1 else ""
+            ax.text(x + 6.0, y, f"{marca}{prefixo}{nome}", ha="left", va="center", fontsize=6.5, color=cor_txt)
+            ax.text(x + 6.0, y - 2.9, modal if entrou else "não incorporada", ha="left", va="center",
+                    fontsize=5.8, color=CINZA, style="italic")
+            for k, c in enumerate(classes):  # pontos de classe à esquerda do nome
+                xp = x + 2.0 + k * 2.2
+                if entrou:
+                    tam = 8 if c.endswith("-") else 22
+                    ax.scatter([xp], [y - 0.8], s=tam, color=COR_CLASSE[c.rstrip("-")], edgecolor="white",
+                               linewidth=0.6, zorder=3)
+                else:
+                    ax.scatter([xp], [y - 0.8], s=22, facecolor="white", edgecolor=CINZA, linewidth=0.8, zorder=3)
+            y -= 6.4
+        if i < len(ETAPAS_FONTES):
+            xa = x + w
+            ax.annotate("", xy=(xa + gap - 0.4, (topo + base) / 2), xytext=(xa + 0.4, (topo + base) / 2),
+                        arrowprops=dict(arrowstyle="-|>", color=TINTA_2, linewidth=0.8, mutation_scale=8))
+
+    xf, wf = xs[3], larguras[3]
+    caixa(xf, wf, "Conjunto final", "", destaque=True, centro=True)
+    for j, (txt, tam, cor) in enumerate([("9 fontes", 9, TINTA), ("128.790", 9, TINTA), ("entradas", 7, TINTA_2),
+                                         ("4 de escrita", 6, TINTA_2), ("4 de fala", 6, TINTA_2),
+                                         ("1 de fala e escrita", 6, TINTA_2)]):
+        ax.text(xf + wf / 2, topo - 10 - j * 4.6 - (1.5 if j >= 3 else 0), txt, ha="center", va="center",
+                fontsize=tam, color=cor, fontweight="bold" if j < 2 else "normal")
+
+    handles = [Line2D([], [], marker="o", linestyle="", markersize=4.5, markerfacecolor=COR_CLASSE[c],
+                      markeredgecolor="white", label=r) for c, r in [("menor", "menores"), ("maior", "adultos")]]
+    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=2, fontsize=6.5,
+              handletextpad=0.2, columnspacing=1.2)
+    salvar(fig, "fig_fontes")
+
+
 def main():
+    fig_fontes()
     fig_f1_loso()
     fig_etapas_construcao()
     fig_idade_na_fonte()

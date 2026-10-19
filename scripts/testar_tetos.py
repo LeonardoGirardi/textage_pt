@@ -35,6 +35,11 @@ Configurações (lado menor limitado a ~64,7 mil com o Essay-BR em 10 mil):
 Uso:
     python scripts/testar_tetos.py                       # split único (seed 42)
     python scripts/testar_tetos.py --seeds 42 1 2 3 4    # 5 splits: média ± desvio
+    python scripts/testar_tetos.py --seeds 42 1 2 3 4 --particao val   # avalia na validação
+
+Com --particao val, as métricas "com todas as fontes no treino" são medidas na
+validação, e não no teste, para que o teste não entre na escolha dos tetos. As
+colunas passam a se chamar val_* e os arquivos ganham o sufixo _val.
 
 Com --seeds, o dataset é montado uma vez e, para cada seed, o split e os
 sorteios dos tetos são refeitos (mede quanto o resultado varia só pelo sorteio).
@@ -110,9 +115,14 @@ def aplicar(df: pd.DataFrame, tetos: dict, seed: int = SEED) -> pd.DataFrame:
     return df[manter]
 
 
+PART = "test"  # partição das métricas com todas as fontes no treino ("test" ou "val"); ver --particao
+P = "teste"     # prefixo das colunas dessas métricas
+
+
 def avaliar(df: pd.DataFrame, cfg_modelo: dict, t0: float, nome: str) -> dict:
     ngram, maxf = tuple(cfg_modelo["ngram_range"]), cfg_modelo["max_features"]
-    tr, va, te = (df[df["split"] == s] for s in ("train", "val", "test"))
+    tr, va = (df[df["split"] == s] for s in ("train", "val"))
+    te = df[df["split"] == PART]
     fontes = [f for f in TODAS_FONTES if f in set(df["source"])]
     res = {a: {} for a in ALGORITMOS}
     for rodada, tr_r in [("todas", tr)] + [(f, tr[tr["source"] != f]) for f in fontes]:
@@ -124,16 +134,16 @@ def avaliar(df: pd.DataFrame, cfg_modelo: dict, t0: float, nome: str) -> dict:
             if rodada == "todas":
                 pred = m.predict(vec.transform(te["text_model"]))
                 certo = pred == te["underage"].astype(int).to_numpy()
-                res[a]["f1_teste"] = f1_score(te["underage"].astype(int), pred, average="macro")
+                res[a][f"f1_{P}"] = f1_score(te["underage"].astype(int), pred, average="macro")
                 for f in fontes:
-                    res[a][f"teste_{f}"] = float(certo[(te["source"] == f).to_numpy()].mean())
+                    res[a][f"{P}_{f}"] = float(certo[(te["source"] == f).to_numpy()].mean())
             else:
                 va_f = va[va["source"] == rodada]
                 pred = m.predict(vec.transform(va_f["text_model"]))
                 res[a][f"loso_{rodada}"] = float((pred == va_f["underage"].astype(int).to_numpy()).mean())
         print(f"  [{nome:18s}] rodada '{rodada}' ok ({time.perf_counter() - t0:.0f}s)", flush=True)
     out = pd.DataFrame(res).T
-    out["acerto_medio_fontes_teste"] = out[[f"teste_{f}" for f in fontes]].mean(axis=1)
+    out[f"acerto_medio_fontes_{P}"] = out[[f"{P}_{f}" for f in fontes]].mean(axis=1)
     out["loso_media_9"] = out[[f"loso_{f}" for f in fontes]].mean(axis=1)
     return out
 
@@ -141,7 +151,11 @@ def avaliar(df: pd.DataFrame, cfg_modelo: dict, t0: float, nome: str) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, nargs="+", default=[SEED])
-    seeds = ap.parse_args().seeds
+    ap.add_argument("--particao", choices=["test", "val"], default="test")
+    args = ap.parse_args()
+    seeds = args.seeds
+    global PART, P
+    PART, P = args.particao, ("teste" if args.particao == "test" else "val")
     if seeds != [SEED]:
         return main_seeds(seeds)
     t0 = time.perf_counter()
@@ -166,8 +180,8 @@ def main():
         r.insert(0, "config", nome)
         linhas.append(r)
     df_r = pd.concat(linhas).rename_axis("algoritmo").reset_index()
-    lead = ["config", "algoritmo", "n_treino", "menor_pct_treino", "acerto_medio_fontes_teste", "loso_media_9",
-            "teste_PEUL-1980", "teste_Discurso & Gramática", "f1_teste"]
+    lead = ["config", "algoritmo", "n_treino", "menor_pct_treino", f"acerto_medio_fontes_{P}", "loso_media_9",
+            f"{P}_PEUL-1980", f"{P}_Discurso & Gramática", f"f1_{P}"]
     df_r = df_r[lead + [c for c in df_r.columns if c not in lead]]
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     df_r.to_csv(OUT_DIR / "tetos.csv", index=False)
@@ -184,7 +198,7 @@ def main():
             df_r[df_r["algoritmo"] == "SVM linear"].set_index("config")[[f"loso_{f}" for f in TODAS_FONTES]]
             .to_string(float_format="%.3f"), "",
             "=== acerto no teste por fonte (SVM linear) ===",
-            df_r[df_r["algoritmo"] == "SVM linear"].set_index("config")[[f"teste_{f}" for f in TODAS_FONTES]]
+            df_r[df_r["algoritmo"] == "SVM linear"].set_index("config")[[f"{P}_{f}" for f in TODAS_FONTES]]
             .to_string(float_format="%.3f"), ""]
     (OUT_DIR / "tetos.txt").write_text("\n".join(rel), encoding="utf-8")
     print("\n" + "\n".join(rel))
@@ -211,9 +225,10 @@ def main_seeds(seeds: list[int]):
             linhas.append(r)
     df_r = pd.concat(linhas).rename_axis("algoritmo").reset_index()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    df_r.to_csv(OUT_DIR / "tetos_seeds.csv", index=False)
+    sufixo = "" if PART == "test" else "_val"
+    df_r.to_csv(OUT_DIR / f"tetos_seeds{sufixo}.csv", index=False)
 
-    metricas = ["acerto_medio_fontes_teste", "loso_media_9", "teste_Discurso & Gramática", "teste_PEUL-1980", "f1_teste"]
+    metricas = [f"acerto_medio_fontes_{P}", "loso_media_9", f"{P}_Discurso & Gramática", f"{P}_PEUL-1980", f"f1_{P}"]
     # média dos 3 algoritmos em cada seed; depois média ± desvio entre as seeds
     por_seed = df_r.groupby(["config", "seed"])[metricas].mean()
     resumo = por_seed.groupby("config").agg(["mean", "std"])
@@ -223,16 +238,17 @@ def main_seeds(seeds: list[int]):
     loso_svm = (df_r[df_r["algoritmo"] == "SVM linear"].groupby("config")[[f"loso_{f}" for f in TODAS_FONTES]]
                 .agg(["mean", "std"]))
 
-    rel = [f"Tetos por fonte × classe com {len(seeds)} splits (seeds {seeds}); tetos dentro de cada partição", "",
+    rel = [f"Tetos por fonte × classe com {len(seeds)} splits (seeds {seeds}); tetos dentro de cada partição; "
+           f"métricas com todas as fontes no treino medidas em: {PART}", "",
            "=== média ± desvio entre splits (cada valor = média dos 3 algoritmos) ===",
            resumo.to_string(float_format="%.3f"), "",
            "=== diferença para A_v2_atual no mesmo split (média, desvio, mín, máx) ===",
            delta_res.to_string(float_format="%+.3f"), "",
            "=== por seed ===", por_seed.to_string(float_format="%.3f"), "",
            "=== LOSO por fonte, SVM linear (média ± desvio) ===", loso_svm.to_string(float_format="%.3f"), ""]
-    (OUT_DIR / "tetos_seeds.txt").write_text("\n".join(rel), encoding="utf-8")
+    (OUT_DIR / f"tetos_seeds{sufixo}.txt").write_text("\n".join(rel), encoding="utf-8")
     print("\n" + "\n".join(rel))
-    print(f"\n💾 {OUT_DIR}/tetos_seeds.*  ({time.perf_counter() - t0:.0f}s)")
+    print(f"\n💾 {OUT_DIR}/tetos_seeds{sufixo}.*  ({time.perf_counter() - t0:.0f}s)")
 
 
 if __name__ == "__main__":

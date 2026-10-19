@@ -92,6 +92,22 @@ Diferença para a A **no mesmo split** (média dos 3 algoritmos; entre parêntes
 - **Decisão (27/09/2026): fica a A.** O ganho médio das outras configurações no LOSO (~1 ponto) é pequeno e
   custa D&amp;G. Os tetos da v0.2.0 em `configs/config.yaml` não mudam.
 
+**Teste dos tetos na validação (`scripts/testar_tetos.py --seeds 42 1 2 3 4 --particao val`, 18/10/2026):** os
+testes acima mediram F1, D&G e PEUL no **teste**, o que deixava o teste entrar na escolha dos tetos. Este teste
+repete os mesmos 5 splits medindo essas métricas na **validação**. Os resultados estão em
+`outputs/results/tetos/tetos_seeds_val.*`. Diferença para a A no mesmo split (média; mínimo e máximo):
+
+| Config | LOSO médio (9) | D&G val | PEUL val | F1 val |
+|---|---|---|---|---|
+| B. maior nivelado | +0,010 (+0,009 a +0,014) | −0,023 (−0,037 a −0,015) | +0,026 (+0,010 a +0,041) | −0,022 |
+| C. nivelado + Essay-BR 20 mil | +0,005 (+0,002 a +0,010) | −0,045 (−0,055 a −0,038) | +0,035 (−0,002 a +0,066) | −0,011 |
+| D. nivelado + Essay-BR 5 mil | +0,013 (+0,009 a +0,018) | −0,012 (−0,021 a −0,004) | +0,021 (+0,010 a +0,037) | −0,030 |
+| E. sem tetos | −0,009 (−0,015 a −0,004) | −0,082 (−0,098 a −0,073) | +0,063 (+0,014 a +0,101) | +0,011 |
+
+- **A decisão não muda:** B, C e D ganham até ~1,3 ponto de LOSO médio e perdem F1 e D&G em todos os splits. E perde LOSO.
+- **O PEUL vai no sentido contrário:** todas as alternativas sobem o PEUL na validação. O artigo usa o D&G como medida
+  de idade no mesmo gênero na escolha dos tetos; o PEUL não entra nela.
+
 **Hipótese para um experimento à parte (fala × escrita):** o B2W é a única fonte de *escrita* adulta. Por
 isso o LOSO dele pode medir sobretudo o salto de modalidade. Ainda não foi testado isoladamente.
 
