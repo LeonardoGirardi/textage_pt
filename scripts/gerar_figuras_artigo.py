@@ -313,7 +313,7 @@ def fig_atributos_fonte(df, classe_fonte, ordem):
 
 # Etapas da escolha das fontes (metadados, não dependem dos resultados).
 # Cada fonte: (nome, modalidade, classes presentes, situação). "menor-" marca a classe com menos de 5% da fonte.
-# Situação: True = no conjunto final; False = avaliada e não incorporada; "retirada" = não mantida no conjunto final.
+# Situação: True = no conjunto final; "retirada" = não mantida no conjunto final.
 ETAPAS_FONTES = [
     ("Etapa 1", "conjunto inicial", [
         ("CHILDES-PT", "fala", ["menor"], True),
@@ -325,11 +325,10 @@ ETAPAS_FONTES = [
         ("C-ORAL-BRASIL", "fala", ["menor-", "maior"], True),
         ("Discurso & Gramática", "fala e escrita", ["menor", "maior"], True),
     ]),
-    ("Etapa 3", "candidatas avaliadas", [
+    ("Etapa 3", "mais fala e escrita", [
         ("Olimpíada", "escrita", ["menor"], True),
         ("PEUL-1980", "fala", ["menor", "maior"], True),
         ("SP2010", "fala", ["maior"], True),
-        ("NURC-Recife", "fala", ["maior"], False),
     ]),
 ]
 
@@ -365,7 +364,7 @@ def fig_fontes(df):
             marca = ""
             prefixo = "+ " if i == 1 else ""
             ax.text(x + 6.0, y, f"{marca}{prefixo}{nome}", ha="left", va="center", fontsize=6.5, color=cor_txt)
-            sub_txt = {True: modal, False: "não incorporada", "retirada": "não mantida"}[entrou]
+            sub_txt = {True: modal, "retirada": "não mantida"}[entrou]
             ax.text(x + 6.0, y - 2.9, sub_txt, ha="left", va="center",
                     fontsize=5.8, color=CINZA, style="italic")
             for k, c in enumerate(classes):  # pontos de classe à esquerda do nome
