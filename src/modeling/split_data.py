@@ -193,6 +193,25 @@ def save_splits(df: pd.DataFrame, out_dir: str = "data/final") -> None:
         subset.to_csv(fname, index=False)
         print(f"💾 {fname}  ({len(subset):,} linhas, {len(model_cols)} colunas)")
 
+    save_public_splits(df, out_dir)
+
+
+# Nome das fontes na versão publicada, igual ao do artigo (os identificadores internos não mudam)
+NOMES_PUBLICOS = {"Redações do 5º ano": "PROPOR 2024", "B2W-Reviews": "B2W-Reviews01"}
+
+
+def save_public_splits(df: pd.DataFrame, out_dir: str = "data/final") -> None:
+    """Versão publicada: um arquivo por partição, só com as colunas da tabela de estrutura do artigo."""
+    pub_path = Path(out_dir) / "publico"
+    pub_path.mkdir(parents=True, exist_ok=True)
+    for split_name in ["train", "val", "test"]:
+        subset = df[df["split"] == split_name][["text", "underage", "source"]].copy()
+        subset["source"] = subset["source"].replace(NOMES_PUBLICOS)
+        for ext in ("csv", "parquet"):
+            fname = pub_path / f"textage_pt_{split_name}.{ext}"
+            subset.to_csv(fname, index=False) if ext == "csv" else subset.to_parquet(fname, index=False)
+        print(f"💾 {pub_path}/textage_pt_{split_name}.{{csv,parquet}}  ({len(subset):,} linhas, 3 colunas)")
+
 
 if __name__ == "__main__":
     import time

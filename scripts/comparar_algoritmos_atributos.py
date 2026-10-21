@@ -8,7 +8,7 @@ depois atributos + modelos clássicos, com os mesmos algoritmos, para a
 comparação ficar lado a lado.
 
 Pra cada algoritmo mede (mesmo protocolo do script de TF-IDF):
-  - F1 macro na validação, treinando com todas as fontes;
+  - F1 macro na validação e no teste, treinando com todas as fontes;
   - leave-one-source-out: treina sem a fonte X, mede o acerto na fonte X
     da validação.
 
@@ -21,12 +21,12 @@ Diferenças inevitáveis em relação ao TF-IDF:
   - Random Forest com 300 árvores, igual aos outros testes de atributos
     (src/modeling/train_classifiers_features.py).
 
-Usa só treino + validação (teste reservado).
+Teste usado só no F1 macro do modelo treinado com todas as fontes.
 
 Uso:
     python scripts/comparar_algoritmos_atributos.py
 
-Lê: data/final/textage_pt_{train,val}.csv
+Lê: data/final/textage_pt_{train,val,test}.csv
 Gera: outputs/results/atributos_linguisticos/comparacao_algoritmos.txt
       outputs/results/atributos_linguisticos/comparacao_algoritmos.csv
 """
@@ -61,7 +61,8 @@ def main():
     t0 = time.perf_counter()
     train = pd.read_csv("data/final/textage_pt_train.csv", low_memory=False)
     val = pd.read_csv("data/final/textage_pt_val.csv", low_memory=False)
-    print(f"train: {len(train):,} | val: {len(val):,}")
+    test = pd.read_csv("data/final/textage_pt_test.csv", low_memory=False)
+    print(f"train: {len(train):,} | val: {len(val):,} | test: {len(test):,}")
 
     # "todas" = treino completo; depois uma rodada por fonte excluída.
     rodadas = [("todas", train)] + [(f, train[train["source"] != f]) for f in TODAS_FONTES]
@@ -74,25 +75,29 @@ def main():
 
         for nome, fabrica in ALGORITMOS.items():
             t = time.perf_counter()
-            pred = fabrica().fit(X_tr, y_tr).predict(X_va)
+            modelo = fabrica().fit(X_tr, y_tr)
+            pred = modelo.predict(X_va)
             if rodada == "todas":
                 resultados[nome]["f1_val"] = f1_score(y_va, pred, average="macro")
+                pred_te = modelo.predict(test[FEATURE_COLUMNS].astype(float))
+                resultados[nome]["f1_test"] = f1_score(test["underage"].astype(int), pred_te, average="macro")
             else:
                 resultados[nome][f"loso_{rodada}"] = float((pred == y_va).mean())
             print(f"  [{rodada:22s}] {nome:20s} ({time.perf_counter() - t:.0f}s)")
 
     df = pd.DataFrame(resultados).T
     df["loso_media"] = df[[f"loso_{f}" for f in TODAS_FONTES]].mean(axis=1)
-    df = df[["f1_val", "loso_media"] + [f"loso_{f}" for f in TODAS_FONTES]]
+    df = df[["f1_val", "f1_test", "loso_media"] + [f"loso_{f}" for f in TODAS_FONTES]]
     df.index.name = "algoritmo"
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT_DIR / "comparacao_algoritmos.csv")
     rel = [
         "Comparação de algoritmos sobre atributos linguísticos",
-        f"{len(FEATURE_COLUMNS)} atributos | treino {len(train):,} | validação {len(val):,}",
+        f"{len(FEATURE_COLUMNS)} atributos | treino {len(train):,} | validação {len(val):,} | teste {len(test):,}",
         "Naive Bayes = Gaussiano; NB, Regressão Logística e SVM com StandardScaler; Random Forest com 300 árvores",
         "f1_val     = F1 macro na validação, treino com todas as fontes",
+        "f1_test    = F1 macro no teste, mesmo modelo",
         "loso_<X>   = acerto na fonte X da validação quando X fica fora do treino",
         f"loso_media = média das {len(TODAS_FONTES)} rodadas",
         "",

@@ -8,7 +8,7 @@ podem ser impressas em tons de cinza, formas de marcador diferentes para
 cada série.
 
   fig_f1_loso.pdf        F1 macro (validação) × média LOSO, todos os modelos
-  fig_etapas_construcao.pdf  F1 e LOSO nas etapas de 6 e 9 fontes e na composição final (8 fontes), TF-IDF
+  fig_etapas_construcao.pdf  F1 e LOSO nas composições C2 (6 fontes), C3 (9) e final (8), TF-IDF
   fig_idade_na_fonte.pdf ROC-AUC dentro do mesmo gênero (B2W, D&G, PEUL)
   fig_composicao.pdf     entradas por fonte e classe
   fig_comprimento.pdf    comprimento em palavras, por classe e por fonte
@@ -43,12 +43,12 @@ CINZA = "#a3a29d"
 # Classe: laranja liso = menor, azul hachurado = maior, cinza = fonte mista (distinguíveis em tons de cinza)
 COR_CLASSE = {"menor": LARANJA, "maior": AZUL, "misto": CINZA}
 HACHURA = {"menor": None, "maior": "////", "misto": None}
-NOME_FONTE = {"B2W-Reviews": "B2W-Reviews01", "Redações do 5º ano": "Redações do 5º ano"}
+NOME_FONTE = {"B2W-Reviews": "B2W-Reviews01", "Redações do 5º ano": "PROPOR 2024"}
 MODALIDADE = {"B2W-Reviews": "escrita", "CHILDES-PT": "fala", "PEUL-1980": "fala", "Olimpíada": "escrita",
               "C-ORAL-BRASIL": "fala", "Essay-BR": "escrita", "SP2010": "fala", "Discurso & Gramática": "fala e escrita",
               "Redações do 5º ano": "escrita"}
 CURTO = {"B2W-Reviews": "B2W", "CHILDES-PT": "CHILDES", "PEUL-1980": "PEUL", "C-ORAL-BRASIL": "C-ORAL",
-         "Discurso & Gramática": "D&G", "Redações do 5º ano": "Redações"}
+         "Discurso & Gramática": "D&G", "Redações do 5º ano": "PROPOR"}
 
 plt.rcParams.update({
     "font.family": "serif",
@@ -134,9 +134,9 @@ def fig_f1_loso():
 
 
 def fig_etapas_construcao():
-    etapas = {"6 fontes": "v1_6fontes", "9 fontes": "v2", "8 fontes\n(final)": "v3"}
+    etapas = {"C2": "v1_6fontes", "C3": "v2", "Final": "v3"}
     vs = [pd.read_csv(RES / f"dataset_oficial/{v}.csv").set_index("algoritmo") for v in etapas.values()]
-    # LOSO médio nas 5 fontes presentes nas três etapas (as 6 da etapa inicial sem o Essay-BR)
+    # LOSO médio nas 5 fontes presentes nas três composições (as 6 da etapa inicial sem o Essay-BR)
     comuns = ["CHILDES-PT", "Redações do 5º ano", "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática"]
     for v in vs:
         v["loso_comuns"] = v[[f"loso_{f}" for f in comuns]].mean(axis=1)
@@ -144,7 +144,7 @@ def fig_etapas_construcao():
     marcas = {"Naive Bayes": "o", "Regressão Logística": "s", "SVM linear": "D", "Random Forest": "^"}
 
     fig, axes = plt.subplots(1, 2, figsize=(5.8, 2.8), sharey=False)
-    paineis = [("f1_val", "F1 macro na validação"), ("loso_comuns", "Média LOSO (5 fontes presentes nas 3 etapas)")]
+    paineis = [("f1_val", "F1 macro na validação"), ("loso_comuns", "Média LOSO (5 fontes presentes nas 3 composições)")]
     for ax, (col, titulo) in zip(axes, paineis):
         estilo(ax)
         for alg in cores:
@@ -171,19 +171,30 @@ def fig_idade_na_fonte():
     peul_txt = (pasta / "experimento_peul_idade_real.txt").read_text(encoding="utf-8")
     peul = [float(x) for x in re.findall(r"ROC-AUC médio ([\d.]+)", peul_txt)]
     dobras = [[float(v) for v in s.split(", ")] for s in re.findall(r"dobras: ([\d., ]+)\)", peul_txt)]
+    # IC 95% por bootstrap agrupado (scripts/ic_idade_na_fonte.py): {(fonte, modo): (inf, sup)}
+    ic = {}
+    for linha in (pasta / "ic_idade_na_fonte.txt").read_text(encoding="utf-8").splitlines()[4:]:
+        fonte, modo, _, inf, sup = [c.strip() for c in linha.split("|")][:5]
+        ic[(fonte, modo)] = (float(inf), float(sup))
 
     fontes = ["B2W-Reviews01", "Discurso & Gramática", "PEUL-1980\n(validação cruzada)"]
     valores = {"Distribuição natural": [b2w[0], dg[0], peul[0]], "Treino balanceado": [b2w[1], dg[1], peul[1]]}
+    modos = {"Distribuição natural": "natural", "Treino balanceado": "balanceado"}
     cores = {"Distribuição natural": AZUL, "Treino balanceado": LARANJA}
 
-    fig, ax = plt.subplots(figsize=(5.2, 2.9))
+    fig, ax = plt.subplots(figsize=(5.2, 3.1))
     estilo(ax)
     larg = 0.34
     for j, (nome, vals) in enumerate(valores.items()):
         xs = [i + (j - 0.5) * (larg + 0.02) for i in range(len(fontes))]
         ax.bar(xs, [v - 0.5 for v in vals], bottom=0.5, width=larg, color=cores[nome], label=nome, zorder=2)
-        # no PEUL o rótulo vai acima da dobra mais alta, para não cobrir os pontos
-        tetos = vals[:2] + [max(vals[2], max(dobras[j]))]
+        # intervalo de confiança no B2W e no D&G
+        ics = [ic[(f, modos[nome])] for f in ["B2W-Reviews", "Discurso & Gramática"]]
+        ax.errorbar(xs[:2], vals[:2], yerr=[[v - i for v, (i, _) in zip(vals, ics)], [s - v for v, (_, s) in zip(vals, ics)]],
+                    fmt="none", ecolor=TINTA, elinewidth=0.8, capsize=2.5, zorder=3,
+                    label="IC 95%" if j == 1 else None)
+        # rótulo acima do IC (B2W, D&G) ou da dobra mais alta (PEUL), para não cobrir as marcas
+        tetos = [s for _, s in ics] + [max(vals[2], max(dobras[j]))]
         for x, v, t in zip(xs, vals, tetos):
             ax.text(x, t + 0.006, f"{v:.3f}".replace(".", ","), ha="center", va="bottom", fontsize=7.5, color=TINTA)
         # dispersão das 5 dobras do PEUL sobre a barra correspondente
@@ -191,7 +202,7 @@ def fig_idade_na_fonte():
                    linewidth=0.6, zorder=3, label="Dobras do PEUL-1980" if j == 1 else None)
     ax.axhline(0.5, color=TINTA_2, linewidth=0.8, linestyle="--", label="Chute aleatório (0,5)")
     ax.set_xticks(range(len(fontes)), fontes)
-    ax.set_ylim(0.48, 0.75)
+    ax.set_ylim(0.48, 0.86)
     ax.set_ylabel("ROC-AUC")
     ax.legend(loc="upper left", fontsize=7.5, ncol=2, handletextpad=0.3, columnspacing=1.0)
     salvar(fig, "fig_idade_na_fonte")
@@ -207,7 +218,7 @@ def ler_dados():
     df = pd.read_parquet(DADOS)
     df["classe"] = np.where(df["underage"], "menor", "maior")
     frac = df.groupby("source")["underage"].mean()
-    classe_fonte = {f: "menor" if v >= 0.9 else "maior" if v <= 0.1 else "misto" for f, v in frac.items()}
+    classe_fonte = {f: "menor" if v > 0.95 else "maior" if v < 0.05 else "misto" for f, v in frac.items()}
     ordem = df["source"].value_counts().index.tolist()  # maior -> menor
     return df, classe_fonte, ordem
 
@@ -318,7 +329,7 @@ ETAPAS_FONTES = [
     ("Etapa 1", "conjunto inicial", [
         ("CHILDES-PT", "fala", ["menor"], True),
         ("Essay-BR", "escrita", ["menor"], "retirada"),
-        ("Redações do 5º ano", "escrita", ["menor"], True),
+        ("PROPOR 2024", "escrita", ["menor"], True),
         ("B2W-Reviews01", "escrita", ["menor-", "maior"], True),
     ]),
     ("Etapa 2", "mais fontes de adultos", [
