@@ -136,7 +136,7 @@ def fig_f1_loso():
 def fig_etapas_construcao():
     etapas = {"C2": "v1_6fontes", "C3": "v2", "Final": "v3"}
     vs = [pd.read_csv(RES / f"dataset_oficial/{v}.csv").set_index("algoritmo") for v in etapas.values()]
-    # LOSO médio nas 5 fontes presentes nas três composições (as 6 da etapa inicial sem o Essay-BR)
+    # LOSO médio nas 5 fontes presentes em C2, C3 e Final (as 6 de C2 sem o Essay-BR)
     comuns = ["CHILDES-PT", "Redações do 5º ano", "B2W-Reviews", "C-ORAL-BRASIL", "Discurso & Gramática"]
     for v in vs:
         v["loso_comuns"] = v[[f"loso_{f}" for f in comuns]].mean(axis=1)
@@ -144,7 +144,7 @@ def fig_etapas_construcao():
     marcas = {"Naive Bayes": "o", "Regressão Logística": "s", "SVM linear": "D", "Random Forest": "^"}
 
     fig, axes = plt.subplots(1, 2, figsize=(5.8, 2.8), sharey=False)
-    paineis = [("f1_val", "F1 macro na validação"), ("loso_comuns", "Média LOSO (5 fontes presentes nas 3 composições)")]
+    paineis = [("f1_val", "F1 macro na validação"), ("loso_comuns", "Média LOSO (5 fontes presentes em C2, C3 e Final)")]
     for ax, (col, titulo) in zip(axes, paineis):
         estilo(ax)
         for alg in cores:
@@ -162,6 +162,7 @@ def fig_etapas_construcao():
                handletextpad=0.3, columnspacing=1.0)
     fig.tight_layout(rect=(0, 0.06, 1, 1))
     salvar(fig, "fig_etapas_construcao")
+
 
 
 def fig_idade_na_fonte():
@@ -345,66 +346,70 @@ ETAPAS_FONTES = [
 
 
 def fig_fontes(df):
+    """Uma linha por fonte, agrupadas pela etapa de entrada; a barra cobre as composições em que a fonte está."""
     from matplotlib.patches import FancyBboxPatch
 
-    fig, ax = plt.subplots(figsize=(6.3, 2.05))
-    ax.set_xlim(0, 107.5)
-    ax.set_ylim(0, 40)
+    composicoes = [("C1", "4 fontes"), ("C2", "6 fontes"), ("C3", "9 fontes"),
+                   ("Final", f"{df['source'].nunique()} fontes")]
+    x_nome, x_modal, x_classe = 1.0, 28.0, 46.5
+    x_col = [60.0, 72.0, 84.0, 96.0]
+    meia = 5.2  # meia largura da célula de cada composição
+    passo, sep = 1.0, 0.55  # altura de cada linha e espaço extra entre etapas
+
+    linhas = []  # (y, etapa, fonte)
+    y = 0.0
+    for e, (_, _, fontes) in enumerate(ETAPAS_FONTES):
+        if e:
+            y -= sep
+        for f in fontes:
+            linhas.append((y, e, f))
+            y -= passo
+    y_min = y + passo
+
+    fig, ax = plt.subplots(figsize=(6.0, 2.75))
+    ax.set_xlim(-1, 103)
+    ax.set_ylim(y_min - 0.9, 2.1)
     ax.axis("off")
 
-    larguras = [26, 30, 23, 20]
-    gap = 2.6
-    xs = [0.3]
-    for w in larguras[:-1]:
-        xs.append(xs[-1] + w + gap)
-    topo, base = 39, 1.5
+    # cabeçalho
+    for xc, (nome, sub) in zip(x_col, composicoes):
+        ax.text(xc, 1.55, nome, ha="center", va="center", fontsize=8, color=TINTA, fontweight="bold")
+        ax.text(xc, 0.95, sub, ha="center", va="center", fontsize=6.5, color=TINTA_2)
+    for xh, txt in [(x_nome, "Fonte"), (x_modal, "Modalidade"), (x_classe - 1.2, "Classes")]:
+        ax.text(xh, 1.25, txt, ha="left", va="center", fontsize=7, color=TINTA_2, fontweight="bold")
+    ax.plot([0, 102], [0.55, 0.55], color=TINTA_2, linewidth=0.6)
+    # faixa de fundo da composição final
+    ax.add_patch(FancyBboxPatch((x_col[3] - meia, y_min - 0.55), 2 * meia, 2.45 - (y_min - 0.55),
+                                boxstyle="round,pad=0,rounding_size=0.6", facecolor="#f4f3f0",
+                                edgecolor="none", zorder=0))
 
-    def caixa(x, w, titulo, subtitulo, destaque=False, centro=False):
-        ax.add_patch(FancyBboxPatch((x, base), w, topo - base, boxstyle="round,pad=0,rounding_size=1.2",
-                                    facecolor="#f4f3f0" if destaque else "white", edgecolor=TINTA_2, linewidth=0.7))
-        ax.text(x + w / 2 if centro else x + 1.4, topo - 3.2, titulo, ha="center" if centro else "left",
-                va="center", fontsize=8, color=TINTA, fontweight="bold")
-        ax.text(x + 1.4, topo - 7.2, subtitulo, ha="left", va="center", fontsize=6.5, color=TINTA_2, style="italic")
+    etapa_anterior = None
+    for y, e, (nome, modal, classes, entrou) in linhas:
+        if e != etapa_anterior and etapa_anterior is not None:
+            ax.plot([0, 102], [y + passo / 2 + sep / 2] * 2, color=GRADE, linewidth=0.6)
+        etapa_anterior = e
+        mantida = entrou is True
+        cor_txt = TINTA if mantida else CINZA
+        ax.text(x_nome, y, nome, ha="left", va="center", fontsize=7, color=cor_txt)
+        if not mantida:
+            ax.text(x_col[3], y, "não mantida", ha="center", va="center", fontsize=6, color=TINTA_2, style="italic")
+        ax.text(x_modal, y, modal, ha="left", va="center", fontsize=6.5, color=CINZA if not mantida else TINTA_2,
+                style="italic")
+        for k, c in enumerate(classes):
+            tam = 9 if c.endswith("-") else 26
+            ax.scatter([x_classe + k * 2.6], [y], s=tam, color=COR_CLASSE[c.rstrip("-")] if mantida else "white",
+                       edgecolor="white" if mantida else CINZA, linewidth=0.7, zorder=3)
+        fim = 3 if mantida else 2
+        x0, x1 = x_col[e] - meia + 0.8, x_col[fim] + meia - 0.8
+        ax.add_patch(FancyBboxPatch((x0, y - 0.17), x1 - x0, 0.34, boxstyle="round,pad=0,rounding_size=0.17",
+                                    facecolor=TINTA_2 if mantida else "white", edgecolor=TINTA_2 if mantida else CINZA,
+                                    linewidth=0.7, zorder=2))
 
-    for i, (etapa, sub, fontes) in enumerate(ETAPAS_FONTES):
-        x, w = xs[i], larguras[i]
-        caixa(x, w, etapa, sub)
-        y = topo - 12.5
-        for nome, modal, classes, entrou in fontes:
-            cor_txt = TINTA if entrou is True else CINZA
-            marca = ""
-            prefixo = "+ " if i == 1 else ""
-            ax.text(x + 6.0, y, f"{marca}{prefixo}{nome}", ha="left", va="center", fontsize=6.5, color=cor_txt)
-            sub_txt = {True: modal, "retirada": "não mantida"}[entrou]
-            ax.text(x + 6.0, y - 2.9, sub_txt, ha="left", va="center",
-                    fontsize=5.8, color=CINZA, style="italic")
-            for k, c in enumerate(classes):  # pontos de classe à esquerda do nome
-                xp = x + 2.0 + k * 2.2
-                if entrou is True:
-                    tam = 8 if c.endswith("-") else 22
-                    ax.scatter([xp], [y - 0.8], s=tam, color=COR_CLASSE[c.rstrip("-")], edgecolor="white",
-                               linewidth=0.6, zorder=3)
-                else:
-                    ax.scatter([xp], [y - 0.8], s=22, facecolor="white", edgecolor=CINZA, linewidth=0.8, zorder=3)
-            y -= 6.4
-        if i < len(ETAPAS_FONTES):
-            xa = x + w
-            ax.annotate("", xy=(xa + gap - 0.4, (topo + base) / 2), xytext=(xa + 0.4, (topo + base) / 2),
-                        arrowprops=dict(arrowstyle="-|>", color=TINTA_2, linewidth=0.8, mutation_scale=8))
-
-    xf, wf = xs[3], larguras[3]
-    caixa(xf, wf, "Conjunto final", "", destaque=True, centro=True)
-    modal = pd.Series({f: MODALIDADE[f] for f in df["source"].unique()}).value_counts()
-    linhas = [(f"{df['source'].nunique()} fontes", 9, TINTA), (num(len(df)), 9, TINTA), ("entradas", 7, TINTA_2)]
-    linhas += [(f"{modal.get(m, 0)} de {m}", 6, TINTA_2) for m in ["escrita", "fala", "fala e escrita"]]
-    for j, (txt, tam, cor) in enumerate(linhas):
-        ax.text(xf + wf / 2, topo - 10 - j * 4.6 - (1.5 if j >= 3 else 0), txt, ha="center", va="center",
-                fontsize=tam, color=cor, fontweight="bold" if j < 2 else "normal")
-
-    handles = [Line2D([], [], marker="o", linestyle="", markersize=4.5, markerfacecolor=COR_CLASSE[c],
+    handles = [Line2D([], [], marker="o", linestyle="", markersize=5, markerfacecolor=COR_CLASSE[c],
                       markeredgecolor="white", label=r) for c, r in [("menor", "menores"), ("maior", "adultos")]]
-    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=2, fontsize=6.5,
-              handletextpad=0.2, columnspacing=1.2)
+    handles.append(Patch(facecolor=TINTA_2, edgecolor=TINTA_2, label="fonte presente na composição"))
+    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=3, fontsize=7,
+              handletextpad=0.4, columnspacing=1.6, frameon=False)
     salvar(fig, "fig_fontes")
 
 

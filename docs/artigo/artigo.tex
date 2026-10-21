@@ -84,6 +84,7 @@ Brasileiro; Variáveis de Confusão; Generalização entre Fontes.}
 
 
 \section{Introdução}
+\label{sec:introducao}
 
 A crescente utilização de plataformas digitais tem gerado grandes volumes
 de dados textuais produzidos por usuários com diferentes faixas etárias. Nesse
@@ -142,20 +143,20 @@ a disponibilização de dados organizados e representativos possibilita a
 realização de experimentos mais consistentes e facilita a comparação
 entre diferentes abordagens. Nesse sentido, o objetivo geral deste
 trabalho é desenvolver e avaliar um conjunto de dados textual anotado em
-língua portuguesa para a investigação da classificação de menoridade a
+português brasileiro para a investigação da classificação de menoridade a
 partir de textos, analisando em que medida os classificadores aprendem
 sinais de idade.
 
 O conjunto reúne textos escritos e transcrições de fala
 de múltiplas fontes, com o objetivo de ampliar a diversidade linguística
 e mitigar a limitação de dados disponíveis, especialmente em faixas
-etárias menos representadas. Para alcançar esse objetivo, os
+etárias menos representadas. Para alcançar o objetivo geral, os
 objetivos específicos são: estudar técnicas de classificação de texto;
 analisar conjuntos de dados existentes voltados à classificação etária;
 coletar dados textuais de múltiplas fontes públicas; realizar a limpeza
 e o pré-processamento dos dados coletados; anotar os dados com
-informações de menoridade; estruturar e disponibilizar o conjunto de
-dados final em formato padronizado; avaliar o conjunto de dados com
+informações de menoridade; estruturar o conjunto de dados final e
+disponibilizar um manifesto que permita reconstruí-lo; avaliar o conjunto de dados com
 classificadores; e analisar a capacidade de generalização desses
 classificadores.
 
@@ -166,8 +167,9 @@ Seção~\ref{sec:construcao} detalha a construção do conjunto de dados, da
 escolha das fontes à estrutura final. A Seção~\ref{sec:metodologia}
 descreve a metodologia de avaliação, com os modelos, as métricas e o
 protocolo adotados. A Seção~\ref{sec:resultados} apresenta os
-experimentos e seus resultados, e a Seção~\ref{sec:conclusao} traz as
-conclusões e os trabalhos futuros.
+experimentos e seus resultados, a Seção~\ref{sec:etica} trata das
+considerações éticas, e a Seção~\ref{sec:conclusao} traz as conclusões
+e os trabalhos futuros.
 
 
 \section{Fundamentação Teórica}
@@ -432,8 +434,8 @@ O conjunto de dados foi construído de forma incremental, com base na
 metodologia adotada por \cite{cheekati:2024} no desenvolvimento do
 TextAge, adaptada ao contexto da língua portuguesa e às especificidades
 do presente trabalho. As fontes foram incorporadas progressivamente,
-em três etapas, e cada composição intermediária (C1, C2 e C3,
-Tabela~\ref{tab:composicoes}) foi reavaliada, com o objetivo de torná-la o
+em três etapas (Tabela~\ref{tab:composicoes}), e a composição foi
+ajustada ao fim de cada uma, com o objetivo de torná-la o
 mais balanceada possível e, com isso, favorecer a generalização dos
 modelos para textos de origens diferentes.
 
@@ -465,9 +467,8 @@ escrita dos mesmos informantes:
   \item \textbf{Olimpíada de Língua Portuguesa:} textos de estudantes
   finalistas da Olimpíada de Língua Portuguesa Escrevendo o Futuro,
   programa do Ministério da Educação em parceria com a Fundação Itaú
-  Social e coordenação técnica do Cenpec \cite{cenpec:olimpiada}. As
-  coletâneas das edições de 2008 a 2019 são publicadas sob licença
-  \textit{Creative Commons}. O concurso é organizado em categorias
+  Social e coordenação técnica do Cenpec \cite{cenpec:olimpiada}, que
+  publica as coletâneas das edições de 2008 a 2019. O concurso é organizado em categorias
   destinadas a séries escolares específicas, e são utilizados os textos
   das categorias Poema, Memórias literárias e Crônica.
 
@@ -533,18 +534,19 @@ brasileiro.
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.92\textwidth]{fig_fontes}
-\caption{Etapas da escolha das fontes e características de cada fonte. Os pontos indicam as classes
-presentes em cada fonte; os pontos menores, a classe com menos de 5\%
-das entradas da fonte; e o círculo vazio, a fonte não mantida na
-composição final (o Essay-BR, presente nas etapas 1 a 3).}
+\includegraphics[width=0.9\textwidth]{fig_fontes}
+\caption{Fontes do conjunto de dados, agrupadas pela etapa em que
+foram incorporadas. As barras indicam as composições
+(Tabela~\ref{tab:composicoes}) em que cada fonte está presente; os
+pontos, as classes presentes em cada fonte; e os pontos menores, a
+classe com menos de 5\% das entradas da fonte. O Essay-BR, presente de
+C1 a C3, não foi mantido na composição final.}
 \label{fig:fontes}
 \end{figure}
 
 \begin{table}[ht]
 \centering
-\caption{Composições do conjunto de dados ao longo da construção. As
-composições C2 e C3 utilizavam tetos por fonte diferentes dos atuais.}
+\caption{Composições do conjunto de dados ao longo da construção.}
 \label{tab:composicoes}
 \small
 \begin{tabular}{lcl}
@@ -552,15 +554,16 @@ composições C2 e C3 utilizavam tetos por fonte diferentes dos atuais.}
 \textbf{Composição} & \textbf{Fontes} & \textbf{Momento} \\
 \midrule
 C1 & 4 & Fim da etapa 1 \\
-C2 & 6 & Fim da etapa 2 (4 + 2 fontes) \\
-C3 & 9 & Fim da etapa 3 (6 + 3 fontes) \\
-Final & 8 & C3 sem o Essay-BR (9 $-$ 1), com os tetos da Seção~\ref{sec:balanceamento} \\
+C2 & 6 & Fim da etapa 2 \\
+C3 & 9 & Fim da etapa 3 \\
+Final & 8 & Após a etapa 3 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \FloatBarrier
 \subsection{Coleta e Segmentação}
+\label{sec:coleta}
 
 A coleta é automatizada em Python, com um procedimento independente
 para cada fonte. No CHILDES-PT, os arquivos no formato
@@ -588,7 +591,10 @@ transcrição, como comentários entre parênteses e palavras truncadas.
 Nas fontes compostas por documentos longos (PROPOR
 2024, Olimpíada de Língua Portuguesa, PEUL-1980 e Discurso \&
 Gramática), os textos são segmentados em sentenças ou turnos de fala,
-e cada segmento passa a ser uma entrada do conjunto de dados. Nas
+e cada segmento passa a ser uma entrada do conjunto de dados. No
+Discurso \& Gramática, cada entrada reúne três segmentos consecutivos,
+e cada informante, menor ou adulto, contribui com no máximo 100
+entradas, selecionadas por amostragem aleatória. Nas
 demais fontes, cada avaliação, enunciado ou segmento corresponde a uma
 entrada.
 A coleta de cada fonte produz um arquivo intermediário padronizado com as
@@ -603,26 +609,40 @@ sessão de origem. Esses arquivos são posteriormente concatenados em um
 
 Cada entrada do conjunto de dados recebe um rótulo de menoridade
 (\texttt{underage}), calculado com base na informação de idade de cada
-fonte. Quando a idade exata ou a faixa etária
-é conhecida, o rótulo é calculado diretamente. No CHILDES-PT, a idade
-de cada criança é registrada em anos e meses no cabeçalho das
-transcrições. No B2W-Reviews01, a idade é o ano de publicação da
-avaliação menos o ano de nascimento informado no cadastro, e as
-avaliações com idade inferior a 18 anos são mantidas e rotuladas como
-de menores. No C-ORAL-BRASIL, o rótulo é atribuído por falante a partir
-da faixa etária, e falantes com faixa desconhecida são descartados. No
-PEUL-1980 e no Discurso \& Gramática, a idade exata de cada informante
-é registrada no próprio corpus, e, no Discurso \& Gramática,
-informantes sem idade explícita são descartados. No SP2010, todos os
-informantes são adultos.
+fonte, descrita na Tabela~\ref{tab:anotacao}. Quando a idade exata ou a
+faixa etária é conhecida, o rótulo é calculado diretamente. Nas fontes
+escolares, não há idade explícita do autor, e todos os autores são
+considerados menores de idade. Na Olimpíada, a categoria Artigo de
+opinião, destinada aos dois últimos anos do ensino médio, foi excluída
+por poder conter autores com 18 anos ou mais.
 
-Nas fontes escolares, não há idade explícita do autor, e todos os
-autores são considerados menores de idade. O PROPOR 2024 reúne
-textos de alunos do 5º ao 9º ano do ensino fundamental. Na Olimpíada, a série
-escolar é definida pela categoria do concurso, conforme o regulamento
-de cada edição, e corresponde a idades aproximadas de 10 a 16 anos; a
-categoria Artigo de opinião, destinada aos dois últimos anos do ensino
-médio, foi excluída por poder conter autores com 18 anos ou mais.
+\begin{table}[ht]
+\centering
+\caption{Informação de idade utilizada na anotação de menoridade de cada fonte.}
+\label{tab:anotacao}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.2cm}@{}}
+\toprule
+\textbf{Fonte} & \textbf{Informação de idade} & \textbf{Rótulo} \\
+\midrule
+CHILDES-PT & Idade da criança em anos e meses, no cabeçalho das transcrições & Pela idade \\
+\addlinespace[2pt]
+B2W-Reviews01 & Ano de publicação da avaliação menos o ano de nascimento informado no cadastro & Pela idade; avaliações de menores mantidas \\
+\addlinespace[2pt]
+C-ORAL-BRASIL & Faixa etária do falante; falantes com faixa desconhecida são descartados & Pela faixa etária \\
+\addlinespace[2pt]
+PEUL-1980 & Idade exata do informante, registrada no corpus & Pela idade \\
+\addlinespace[2pt]
+Discurso \& Gramática & Idade exata do informante, registrada no corpus; informantes sem idade explícita são descartados & Pela idade \\
+\addlinespace[2pt]
+SP2010 & Informantes adultos & Maior \\
+\addlinespace[2pt]
+PROPOR 2024 & Alunos do 5º ao 9º ano do ensino fundamental & Menor \\
+\addlinespace[2pt]
+Olimpíada & Série escolar definida pela categoria do concurso, conforme o regulamento de cada edição, com idades aproximadas de 10 a 16 anos & Menor \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 Quando a idade é conhecida, o rótulo binário é atribuído como
 \texttt{True} para idade inferior a 18 anos e \texttt{False} para idade
@@ -710,32 +730,50 @@ semente fixa\footnote{Valor inicial do gerador de números aleatórios; fixá-lo
 quatro fontes de adultos, o B2W-Reviews01, o C-ORAL-BRASIL, o
 PEUL-1980 e o SP2010. As entradas de menores de todas as fontes foram
 mantidas integralmente, assim como as entradas adultas do Discurso \&
-Gramática, que não têm teto.
+Gramática, que não têm teto, ressalvado o limite de 100 entradas por
+informante no Discurso \& Gramática (Seção~\ref{sec:coleta}).
 
 \subsection{Estrutura do Conjunto de Dados Final}
 
-O conjunto de dados final é disponibilizado nos formatos CSV e Parquet,
-já dividido em três arquivos, de treino, validação e teste, com as
-colunas descritas na Tabela~\ref{tab:estrutura}. O arquivo consolidado é gerado pela etapa de construção, que concatena os arquivos
+O conjunto de dados final é dividido em três arquivos, de treino,
+validação e teste, com as colunas descritas na
+Tabela~\ref{tab:estrutura}. Como cada fonte tem termos de uso próprios,
+os textos não são redistribuídos. É disponibilizado um manifesto que
+identifica cada entrada pelo resumo criptográfico (SHA-256) de seu
+texto, com o rótulo, a fonte e a partição, acompanhado do procedimento
+que reconstrói o conjunto a partir das fontes originais e seleciona as
+entradas do manifesto. A distribuição por identificadores, com a
+reconstrução a partir das fontes originais, é adotada em conjuntos de
+dados cujos termos de uso impedem a redistribuição do conteúdo
+\cite{zubiaga:2018,schuhmann:2022}. O manifesto reúne as 82.922 entradas das
+partições, após a reaplicação do filtro de comprimento descrita na
+Seção~\ref{sec:preproc}. O arquivo consolidado é gerado pela etapa de construção, que concatena os arquivos
 intermediários, aplica a limpeza, a anotação e os tetos por fonte e exporta o conjunto
 de dados final. As colunas \texttt{age} e \texttt{group\_id} dos
 arquivos intermediários são utilizadas na anotação de menoridade e na
 divisão dos dados (Seção~\ref{sec:divisao}), respectivamente, e não
-fazem parte do conjunto final. Como a divisão é publicada nos próprios
-arquivos, as partições utilizadas nos experimentos podem ser
+fazem parte do conjunto final. Como a partição de cada entrada consta
+do manifesto, as partições utilizadas nos experimentos podem ser
 reproduzidas.
 
 \begin{table}[ht]
 \centering
-\caption{Estrutura do conjunto de dados final.}
+\caption{Colunas do conjunto de dados reconstruído e do manifesto.}
 \label{tab:estrutura}
 \begin{tabular}{lll}
 \toprule
 \textbf{Coluna} & \textbf{Tipo} & \textbf{Descrição} \\
 \midrule
+\multicolumn{3}{l}{\textit{Conjunto de dados reconstruído}} \\
 \texttt{text}       & texto      & Trecho textual limpo \\
 \texttt{underage}   & booleano   & Indicador de menoridade (rótulo-alvo) \\
 \texttt{source}     & texto      & Identificador da fonte de origem \\
+\midrule
+\multicolumn{3}{l}{\textit{Manifesto}} \\
+\texttt{id}         & texto      & SHA-256 do texto da entrada \\
+\texttt{underage}   & booleano   & Indicador de menoridade \\
+\texttt{source}     & texto      & Identificador da fonte de origem \\
+\texttt{split}      & texto      & Partição: treino, validação ou teste \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -813,33 +851,46 @@ textuais, cada uma combinada a quatro algoritmos clássicos, e um modelo
 \subsection{Métricas e Protocolo de Avaliação}
 \label{sec:protocolo}
 
-A comparação entre os modelos utiliza o F1 macro\footnote{Média simples do F1 de cada classe; dá o mesmo peso às duas classes.} no conjunto de
-validação, com treino sobre todas as fontes. O conjunto de teste foi
-reservado para a avaliação final dos modelos. Todas as métricas utilizadas neste trabalho (F1, F1 macro, acurácia,
-acurácia balanceada e ROC-AUC) variam de 0 a 1, em que 1 corresponde
-ao melhor resultado possível. Um F1 macro de 0,790, por exemplo, deve ser
-lido nessa escala e não indica diretamente que 79,0\% das entradas
-foram classificadas corretamente, pois o F1 combina precisão e
-revocação. Já a acurácia pode ser lida diretamente como
-proporção: um acerto de 0,43 em uma fonte significa que 43\% de suas
-entradas foram atribuídas à classe correta. A ROC-AUC é a área sob a
+A comparação entre os modelos utiliza o F1 macro no conjunto de
+validação, com treino sobre todas as fontes, e o conjunto de teste foi
+reservado para a avaliação final dos modelos. As métricas utilizadas
+estão resumidas na Tabela~\ref{tab:metricas} e variam de 0 a 1, em que
+1 corresponde ao melhor resultado possível. A ROC-AUC é a área sob a
 curva ROC, que relaciona a taxa de verdadeiros positivos à de falsos
 positivos à medida que varia o limiar aplicado à probabilidade de
-``menor'' estimada pelo modelo \cite{fawcett:2006}. Ela equivale à
-probabilidade de uma entrada de menor, escolhida ao acaso, receber
-pontuação maior que uma de adulto \cite{hanley:1982}, e, por não
-depender do limiar nem da proporção das classes, é usada nos
-experimentos em que as classes são desbalanceadas. Como referência, adota-se o nível do acaso, dado por um classificador
-que atribui cada entrada à classe ``menor'' com uma probabilidade fixa
-$p$, sem considerar o texto. Em média, esse classificador acerta uma
-proporção $p$ das entradas de menores e erra a mesma proporção $p$ das
-entradas de adultos, o que o situa sobre a diagonal do espaço ROC e
-corresponde a uma ROC-AUC de 0,5 \cite{fawcett:2006}. Por isso,
-sua acurácia balanceada é 0,5 para qualquer valor de $p$. Com
-$p = 0{,}5$, sua acurácia esperada é 0,5 em qualquer conjunto, inclusive
-nas fontes compostas por uma única classe, e, como as classes do
-conjunto de dados estão balanceadas, seu F1 macro esperado também é de
-aproximadamente 0,5.
+``menor'' estimada pelo modelo \cite{fawcett:2006}, e equivale à
+probabilidade descrita na tabela \cite{hanley:1982}. Por não depender
+do limiar nem da proporção das classes, ela é usada nos experimentos em
+que as classes são desbalanceadas. Como referência, adota-se o nível do
+acaso, dado por um classificador que atribui cada entrada à classe
+``menor'' com uma probabilidade fixa $p$, sem considerar o texto. Em
+média, esse classificador acerta uma proporção $p$ das entradas de
+menores e erra a mesma proporção $p$ das entradas de adultos, o que o
+situa sobre a diagonal do espaço ROC \cite{fawcett:2006}. Seus valores
+esperados em cada métrica estão na última coluna da
+Tabela~\ref{tab:metricas}.
+
+\begin{table}[ht]
+\centering
+\caption{Métricas utilizadas. O nível do acaso corresponde ao valor esperado de um classificador que atribui cada entrada à classe ``menor'' com probabilidade fixa $p$.}
+\label{tab:metricas}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.4cm}@{}}
+\toprule
+\textbf{Métrica} & \textbf{Uso} & \textbf{Leitura} & \textbf{Nível do acaso} \\
+\midrule
+F1 macro & Comparação entre os modelos, com todas as fontes no treino & Média simples do F1 das duas classes; um F1 macro de 0,790 não indica que 79\% das entradas foram classificadas corretamente & Cerca de 0,5, com $p = 0{,}5$ e classes balanceadas \\
+\addlinespace
+Acurácia (acerto) & Acerto em cada fonte, inclusive na fonte excluída do treino & Proporção de entradas atribuídas à classe correta; nas fontes de uma única classe, equivale à revocação dessa classe & 0,5, com $p = 0{,}5$ \\
+\addlinespace
+Acurácia balanceada & Fontes mistas & Média da revocação das duas classes & 0,5, para qualquer $p$ \\
+\addlinespace
+ROC-AUC & Experimentos com classes desbalanceadas & Probabilidade de uma entrada de menor, escolhida ao acaso, receber pontuação maior que uma de adulto & 0,5, para qualquer $p$ \\
+\addlinespace
+Revocação & Experimento com as fontes de fala espontânea & Proporção das entradas de uma classe atribuídas a essa classe & 0,5, com $p = 0{,}5$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 Além dessa avaliação, foi adotado o protocolo
 \textit{leave-one-source-out} (LOSO), para verificar se o desempenho dos
@@ -847,7 +898,7 @@ classificadores reflete sinal de idade ou características próprias de
 cada fonte. O protocolo, análogo à validação cruzada
 \textit{leave-one-domain-out} empregada em generalização de domínio
 \cite{gulrajani:2021}, consiste em treinar o modelo sem uma das oito
-fontes e medir o acerto (acurácia\footnote{Proporção de entradas classificadas corretamente.})
+fontes e medir o acerto (acurácia, Tabela~\ref{tab:metricas})
 nas entradas de validação dessa
 fonte, nunca vista durante o treino. O procedimento é repetido para
 cada fonte, e a média das oito rodadas resume a capacidade de
@@ -856,28 +907,38 @@ acerto equivale à revocação dessa classe. O protocolo foi aplicado aos
 oito modelos clássicos e ao BERTimbau, este último com uma época de
 treino por rodada, em razão do custo computacional.
 
-Complementarmente, foram realizados experimentos restritos às fontes em
-que a idade varia de forma independente do gênero textual
-(B2W-Reviews01, Discurso \& Gramática e PEUL-1980), e um experimento
-restrito às fontes de fala espontânea C-ORAL-BRASIL e CHILDES-PT. Esses
-experimentos utilizaram TF-IDF com Naive Bayes e foram avaliados no
-conjunto de validação, pela ROC-AUC nas três fontes e pela revocação
-no experimento com as fontes de fala espontânea. No PEUL-1980, cuja validação reúne apenas seis
-informantes, foi utilizada também uma validação cruzada\footnote{Os dados são divididos em $k$ partes; o modelo é treinado $k$ vezes, avaliado a cada vez em uma parte diferente, e calcula-se a média dos resultados.} de cinco dobras
-agrupada por informante sobre os conjuntos de treino e validação. Cada
-informante é avaliado uma única vez e nunca aparece no treino e na
-avaliação ao mesmo tempo. No B2W-Reviews01 e no Discurso
-\& Gramática, a incerteza da ROC-AUC foi estimada por intervalos de
-confiança de 95\% obtidos por \textit{bootstrap} \cite{efron:1993}:
-as entradas da validação são sorteadas com reposição, formando 2.000
-novas amostras do mesmo tamanho, a ROC-AUC do modelo já treinado é
-recalculada em cada uma, e o intervalo reúne os 95\% centrais dos
-valores obtidos. No Discurso \& Gramática, o sorteio é feito por
-informante, com todas as entradas de cada um, para que entradas da
-mesma pessoa não sejam tratadas como exemplos independentes. Por fim, foram realizados testes
-de controle sobre o TF-IDF com Naive Bayes, que alteram o vocabulário
-ou o texto de entrada, como a remoção de palavras funcionais e de
-termos associados à fonte.
+Complementarmente, foram realizados os experimentos da
+Tabela~\ref{tab:complementares}. No primeiro, o treino e a avaliação se
+restringem a cada fonte em que a idade varia de forma independente do
+gênero textual. No segundo, treina-se no C-ORAL-BRASIL e avalia-se no
+CHILDES-PT. No terceiro, os controles alteram o vocabulário ou o texto
+de entrada, como na remoção de palavras funcionais e de termos
+associados à fonte. A incerteza da ROC-AUC foi estimada por
+\textit{bootstrap} \cite{efron:1993}, com 2.000 reamostras da
+validação, feitas por informante no Discurso \& Gramática, e intervalo
+de confiança de 95\%. No PEUL-1980, cuja validação reúne apenas seis
+informantes, foi utilizada uma validação cruzada\footnote{Os dados são divididos em $k$ partes; o modelo é treinado $k$ vezes, avaliado a cada vez em uma parte diferente, e calcula-se a média dos resultados.} de cinco dobras
+agrupada por informante.
+
+\begin{table}[ht]
+\centering
+\caption{Experimentos complementares, com TF-IDF e Naive Bayes, avaliados no conjunto de validação. IC: intervalo de confiança; $\rightarrow$: fonte de treino e fonte de avaliação.}
+\label{tab:complementares}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Experimento} & \textbf{Fontes} & \textbf{Métrica} & \textbf{Incerteza} \\
+\midrule
+Idade no mesmo gênero textual & B2W-Reviews01 & ROC-AUC & IC 95\% por \textit{bootstrap} \\
+ & Discurso \& Gramática & ROC-AUC & IC 95\% por \textit{bootstrap}, por informante \\
+ & PEUL-1980 & ROC-AUC & Validação cruzada, por informante \\
+\addlinespace
+Fala espontânea & C-ORAL-BRASIL $\rightarrow$ CHILDES-PT & Revocação & -- \\
+\addlinespace
+Controles sobre o vocabulário & Todas & F1 macro e média LOSO & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 
 \section{Experimentos}
@@ -1010,7 +1071,7 @@ está presente em C2 e C3 e ausente na composição final, com oito
 fontes. Ao longo dessas composições, o F1 macro diminuiu. O SVM linear, por exemplo, passou de
 0,907 para 0,824 e para 0,747 na validação. No mesmo modelo, a média do
 acerto no protocolo \textit{leave-one-source-out}, calculada sobre as
-cinco fontes presentes nas três composições, passou de 0,424 para 0,534
+cinco fontes presentes nas composições C2, C3 e final, passou de 0,424 para 0,534
 e para 0,589. Nas entradas de teste dessas fontes, a média passou de
 0,412 para 0,535 e para 0,596. A mudança de composição tornou a tarefa mais difícil para
 os modelos e, ao mesmo tempo, melhorou sua generalização para fontes
@@ -1021,16 +1082,15 @@ quatro algoritmos sobre TF-IDF.
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.85\textwidth]{fig_etapas_construcao}
+\includegraphics[width=0.75\textwidth]{fig_etapas_construcao}
 \caption{F1 macro na validação e média do acerto no protocolo
-\textit{leave-one-source-out}, calculada sobre as cinco fontes
-presentes nas três composições, para os quatro algoritmos sobre TF-IDF
-nas composições C2 (seis fontes), C3 (nove fontes) e final (oito
-fontes), descritas na Tabela~\ref{tab:composicoes}.}
+\textit{leave-one-source-out}, calculada sobre as cinco fontes comuns
+às três composições, para os quatro algoritmos sobre TF-IDF nas
+composições C2 (seis fontes), C3 (nove fontes) e final (oito fontes),
+descritas na Tabela~\ref{tab:composicoes}.}
 \label{fig:etapas}
 \end{figure}
 
-\FloatBarrier
 \subsection{Configuração dos Tetos por Fonte}
 \label{sec:tetos}
 
@@ -1089,7 +1149,7 @@ Olimpíada.
 
 Nas duas fontes mistas, em que menores e adultos produzem o mesmo
 gênero textual, o acerto fica próximo do nível do acaso. No PEUL-1980, a acurácia
-balanceada\footnote{Média da revocação das duas classes; vale 0,5 para um classificador que atribui todas as entradas à mesma classe.} do BERTimbau é de
+balanceada (Tabela~\ref{tab:metricas}) do BERTimbau é de
 0,494, e no Discurso \& Gramática, de 0,592. Os resultados se repetem
 nas duas representações clássicas e no BERTimbau, o que indica que a
 associação entre fonte e classe não se restringe a uma representação
@@ -1223,7 +1283,6 @@ Regressão Logística; RF: Random Forest.}
 \label{fig:f1-loso}
 \end{figure}
 
-\FloatBarrier
 \subsection{Sinal de Idade Dentro do Mesmo Gênero Textual}
 \label{sec:idade-na-fonte}
 
@@ -1280,6 +1339,39 @@ mesmo algoritmo no protocolo \textit{leave-one-source-out} geral
 (0,569). Nesse experimento, isolar a modalidade de fala não melhorou a
 generalização, possivelmente porque a redução do volume de treino teve
 efeito maior do que a remoção das fontes escritas.
+
+
+\section{Considerações Éticas}
+\label{sec:etica}
+
+Este trabalho não coletou dados novos nem interagiu com autores ou
+informantes. Todas as fontes são corpora e conjuntos de dados já
+publicados por seus responsáveis, e a coleta original, incluindo os
+procedimentos de consentimento, é de responsabilidade de cada projeto.
+A Resolução nº 510/2016 do Conselho Nacional de Saúde dispensa de
+registro e avaliação pelo sistema CEP/Conep as pesquisas que utilizam
+informações de acesso público ou de domínio público
+\cite{brasil:2016}.
+
+Para reduzir o risco de identificação, o conjunto final não contém o
+nome, a idade exata nem o identificador de grupo dos autores e
+informantes, utilizados apenas na anotação e na divisão dos dados. Na
+Olimpíada, os nomes dos alunos que acompanham cada texto são removidos
+na coleta. O conteúdo dos textos, porém, não passou por anonimização
+adicional e pode conter nomes de pessoas e lugares já presentes nas
+fontes. Como os textos não são redistribuídos, o acesso a eles continua
+sujeito aos termos de uso de cada fonte.
+
+A classificação de textos segundo a idade do autor pode servir à
+proteção de crianças e adolescentes, mas também à identificação de
+menores para fins indevidos. Os resultados deste trabalho indicam que
+os modelos avaliados generalizam pouco para fontes não vistas no treino
+e, por isso, não devem ser utilizados para decisões sobre indivíduos,
+como a restrição de acesso de um usuário. Como discutido na
+Seção~\ref{sec:introducao}, a classificação de texto, por si só,
+também não corresponde aos mecanismos de verificação de idade exigidos
+pelo ECA Digital \cite{brasil:2025}. O conjunto de dados destina-se,
+portanto, à pesquisa sobre a tarefa e seus limites.
 
 
 \section{Conclusão e Trabalhos Futuros}
