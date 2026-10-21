@@ -40,7 +40,7 @@ Construção e Avaliação de Conjunto de Dados}
 This work builds and evaluates a Brazilian Portuguese dataset for
 studying the classification of texts according to whether their authors are underage, with
 an 18-year cutoff. The dataset comprises
-82,929 segments from eight public sources of written texts and speech
+82,929 entries from eight public sources of written texts and speech
 transcriptions, with balanced classes. The evaluation used TF-IDF and
 linguistic features with four classical algorithms, as well as
 BERTimbau. With all sources in training, the models achieve
@@ -64,7 +64,7 @@ Confounding Variables; Cross-Source Generalization.}
 Este trabalho constrói e avalia um conjunto de dados em português
 brasileiro para o estudo da classificação de textos segundo a menoridade do autor, com
 corte em 18 anos. O conjunto reúne 82.929
-segmentos de oito fontes públicas de texto escrito e de transcrições de
+entradas de oito fontes públicas de texto escrito e de transcrições de
 fala, com classes balanceadas. A avaliação utilizou TF-IDF e atributos
 linguísticos com quatro algoritmos clássicos, e o BERTimbau. Com todas as fontes no treino, os modelos alcançam F1 macro
 de até 0,79, mas, no protocolo \textit{leave-one-source-out}, a acurácia
@@ -230,7 +230,7 @@ diferentes aplicações.
 
 A classificação etária com base textual é uma forma de \textit{author
 profiling}, área que busca inferir características de um autor, como
-gênero, idade, língua nativa ou traços de personalidade, a partir de
+sexo, idade, língua nativa ou traços de personalidade, a partir de
 seus textos, e que vem sendo tratada como um problema de classificação
 em tarefas compartilhadas como o PAN \cite{rangel:2016}. Estudos
 posteriores ao trabalho de \cite{schler:2006} com \textit{blogs}
@@ -257,18 +257,18 @@ afetados por variáveis de confusão, o que reduz sua interpretabilidade
 e limita a justificativa para a generalização a outros domínios. O
 mesmo levantamento aponta que poucos estudos analisaram a influência do
 gênero textual e do domínio sobre o uso da linguagem, e que, embora os
-modelos de predição de gênero do autor apresentem desempenho inferior
+modelos de predição de sexo do autor apresentem desempenho inferior
 quando avaliados em um conjunto de dados diferente do utilizado no
 treino, esse desempenho permanece acima do acaso, o que sugere padrões
 de variação linguística que vão além do gênero textual e do domínio.
 \cite{sarawgi:2011} levantam a hipótese de que o desempenho reportado
-para a identificação do gênero do autor pode ser otimista em razão de
+para a identificação do sexo do autor pode ser otimista em razão de
 fatores não estilísticos, como o viés de tópico, e propõem uma avaliação
 que controla esse fator.
 
 A avaliação entre gêneros textuais foi também o tema da tarefa de
 \textit{author profiling} do PAN 2016, em que os modelos de predição
-de idade e gênero do autor foram treinados com textos do Twitter e
+de idade e sexo do autor foram treinados com textos do Twitter e
 avaliados em outros gêneros, como \textit{blogs}, redações e avaliações
 \cite{rangel:2016}. Os resultados indicaram que o efeito da mudança de
 gênero textual varia conforme a combinação de gêneros de treino e de
@@ -335,7 +335,7 @@ linguagem ao longo da vida, identificando que indivíduos mais velhos
 tendem a utilizar linguagem mais positiva e orientada ao futuro.
 \cite{schwartz:2013}, por sua vez, analisaram mensagens publicadas no
 Facebook por cerca de 75 mil voluntários e identificaram variações
-expressivas no uso da linguagem conforme a personalidade, o gênero e a
+expressivas no uso da linguagem conforme a personalidade, o sexo e a
 idade dos autores. \cite{nguyen:2013} anotaram a idade de usuários
 holandeses do Twitter e investigaram a predição etária por faixas, por
 fases da vida e por idade exata, observando que a maior parte das
@@ -414,7 +414,7 @@ resultado reportado por cada um.
 \midrule
 \cite{schler:2006} & EN & \textit{Blogs} & Três faixas etárias; acurácia de 76,2\% \\
 \cite{pennebaker:2003} & EN & Textos de participantes de diferentes idades & Variação da linguagem ao longo da vida (análise estatística) \\
-\cite{schwartz:2013} & EN & Facebook (cerca de 75 mil usuários) & Idade: $R = 0{,}84$; gênero: 91,9\% de acurácia \\
+\cite{schwartz:2013} & EN & Facebook (cerca de 75 mil usuários) & Idade: $R = 0{,}84$; sexo: 91,9\% de acurácia \\
 \cite{nguyen:2013} & NL & Twitter & Faixa, fase da vida e idade exata; F1 micro acima de 0,86 \\
 \cite{pentel:2015} & ET & Textos curtos & Binária (até 16 anos e 20 anos ou mais), por legibilidade; F1 de 0,94 \\
 \cite{blandin:2020} & FR & Textos para leitura & Idade recomendada para a leitura \\
@@ -484,10 +484,10 @@ escrita dos mesmos informantes:
   \item \textbf{PEUL-1980:} Amostra Censo 1980 do Programa de Estudos
   sobre o Uso da Língua (PEUL), da Universidade Federal do Rio de
   Janeiro \cite{paiva:1999}, composta por entrevistas sociolinguísticas
-  gravadas no Rio de Janeiro entre 1980 e 1982. A amostra reúne falantes
+  gravadas no Rio de Janeiro entre 1980 e 1982. A amostra reúne informantes
   adultos e crianças em idade escolar entrevistadas em escolas
-  municipais, com idade exata registrada por falante. Foram utilizadas
-  as transcrições de 45 falantes disponíveis para acesso público, com
+  municipais, com idade exata registrada por informante. Foram utilizadas
+  as transcrições de 45 informantes disponíveis para acesso público, com
   idades entre 7 e 62 anos.
 
   \item \textbf{SP2010:} entrevistas sociolinguísticas do Projeto SP2010
@@ -724,7 +724,7 @@ esse ajuste:
   determine o que o modelo aprende sobre ela.
 \end{itemize}
 
-Para atender a esses critérios, foram definidos tetos de instâncias por
+Para atender a esses critérios, foram definidos tetos de entradas por
 fonte e classe, aplicados por amostragem aleatória com
 semente fixa\footnote{Valor inicial do gerador de números aleatórios; fixá-lo torna a amostragem reproduzível.}: 9.600 entradas adultas para cada uma das
 quatro fontes de adultos, o B2W-Reviews01, o C-ORAL-BRASIL, o
@@ -909,8 +909,8 @@ treino por rodada, em razão do custo computacional.
 
 Complementarmente, foram realizados os experimentos da
 Tabela~\ref{tab:complementares}. No primeiro, o treino e a avaliação se
-restringem a cada fonte em que a idade varia de forma independente do
-gênero textual. No segundo, treina-se no C-ORAL-BRASIL e avalia-se no
+restringem a cada fonte em que a idade varia dentro do mesmo gênero
+textual. No segundo, treina-se no C-ORAL-BRASIL e avalia-se no
 CHILDES-PT. No terceiro, os controles alteram o vocabulário ou o texto
 de entrada, como na remoção de palavras funcionais e de termos
 associados à fonte. A incerteza da ROC-AUC foi estimada por
@@ -1287,8 +1287,8 @@ Regressão Logística; RF: Random Forest.}
 \subsection{Sinal de Idade Dentro do Mesmo Gênero Textual}
 \label{sec:idade-na-fonte}
 
-Três fontes do conjunto apresentam idade individual variando de forma
-independente do gênero textual: o B2W-Reviews01, dentro do gênero de
+Três fontes do conjunto apresentam idade individual variando dentro do
+mesmo gênero textual: o B2W-Reviews01, no gênero de
 avaliação de produtos; o Discurso \& Gramática, dentro do mesmo
 desenho de coleta de fala e escrita; e o PEUL-1980, em que crianças,
 adolescentes e adultos respondem à mesma entrevista sociolinguística.
@@ -1394,7 +1394,7 @@ ou próxima de 0,5, o nível do acaso. Observou-se ainda que as convenções de 
 fontes de fala podem ser aprendidas pelo modelo \textit{transformer},
 o que motivou a normalização do texto para uma comparação mais
 equilibrada. Experimentos restritos às três fontes em
-que a idade varia de forma independente do gênero textual sugerem que
+que a idade varia dentro do mesmo gênero textual sugerem que
 há sinal de idade, porém mais fraco do que a
 separação observada quando fonte e classe estão associadas.
 
