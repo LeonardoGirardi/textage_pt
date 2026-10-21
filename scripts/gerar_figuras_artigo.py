@@ -201,7 +201,7 @@ def fig_idade_na_fonte():
         # dispersão das 5 dobras do PEUL sobre a barra correspondente
         ax.scatter([xs[2]] * len(dobras[j]), dobras[j], s=10, color="white", edgecolor=TINTA,
                    linewidth=0.6, zorder=3, label="Dobras do PEUL-1980" if j == 1 else None)
-    ax.axhline(0.5, color=TINTA_2, linewidth=0.8, linestyle="--", label="Chute aleatório (0,5)")
+    ax.axhline(0.5, color=TINTA_2, linewidth=0.8, linestyle="--", label="Nível do acaso (0,5)")
     ax.set_xticks(range(len(fontes)), fontes)
     ax.set_ylim(0.48, 0.86)
     ax.set_ylabel("ROC-AUC")
