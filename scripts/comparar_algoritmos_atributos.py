@@ -18,7 +18,7 @@ Diferenças inevitáveis em relação ao TF-IDF:
     exige contagens não negativas);
   - Naive Bayes, Regressão Logística e SVM usam StandardScaler (atributos
     em escalas muito diferentes: proporções 0-1 e contagens como n_chars);
-  - Random Forest com 300 árvores, igual aos outros testes de atributos
+  - Random Forest com 100 árvores (padrão do scikit-learn), igual aos outros testes de atributos
     (src/modeling/train_classifiers_features.py).
 
 Teste usado só no F1 macro do modelo treinado com todas as fontes.
@@ -52,7 +52,7 @@ ALGORITMOS = {
     "Naive Bayes": lambda: make_pipeline(StandardScaler(), GaussianNB()),
     "Regressão Logística": lambda: make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)),
     "SVM linear": lambda: make_pipeline(StandardScaler(), LinearSVC(random_state=SEED, dual=False)),
-    "Random Forest": lambda: RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=SEED),
+    "Random Forest": lambda: RandomForestClassifier(n_estimators=100, n_jobs=-1, random_state=SEED),
 }
 OUT_DIR = Path("outputs/results/atributos_linguisticos")
 
@@ -95,7 +95,7 @@ def main():
     rel = [
         "Comparação de algoritmos sobre atributos linguísticos",
         f"{len(FEATURE_COLUMNS)} atributos | treino {len(train):,} | validação {len(val):,} | teste {len(test):,}",
-        "Naive Bayes = Gaussiano; NB, Regressão Logística e SVM com StandardScaler; Random Forest com 300 árvores",
+        "Naive Bayes = Gaussiano; NB, Regressão Logística e SVM com StandardScaler; Random Forest com 100 árvores (padrão do scikit-learn)",
         "f1_val     = F1 macro na validação, treino com todas as fontes",
         "f1_test    = F1 macro no teste, mesmo modelo",
         "loso_<X>   = acerto na fonte X da validação quando X fica fora do treino",

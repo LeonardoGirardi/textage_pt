@@ -47,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.features.extract_features import FEATURE_COLUMNS  # noqa: E402
 
 RANDOM_SEED = 42
-N_ESTIMATORS = 300
+N_ESTIMATORS = 100
 
 # Mesma lista de scripts/ablacao_leave_one_source_out.py — duplicada aqui
 # (não importada) pra manter este script standalone, igual às outras

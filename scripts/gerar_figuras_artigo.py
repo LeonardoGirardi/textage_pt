@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 RES = Path("outputs/results")
-DADOS = Path("data/final/textage_pt_prepared.parquet")
+DADOS = Path("data/final/textage_pt_splits.csv")
 OUT = Path("docs/artigo/figuras")
 
 AZUL, LARANJA, AQUA, AMARELO = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"
@@ -216,7 +216,7 @@ def num(v, casas=0):
 
 
 def ler_dados():
-    df = pd.read_parquet(DADOS)
+    df = pd.read_csv(DADOS)
     df["classe"] = np.where(df["underage"], "menor", "maior")
     frac = df.groupby("source")["underage"].mean()
     classe_fonte = {f: "menor" if v > 0.95 else "maior" if v < 0.05 else "misto" for f, v in frac.items()}

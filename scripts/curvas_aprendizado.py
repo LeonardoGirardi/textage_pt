@@ -56,7 +56,7 @@ ALGORITMOS = {
     },
     "atributos": {
         "Regressão Logística": lambda: make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, random_state=SEED)),
-        "Random Forest": lambda: RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=SEED),
+        "Random Forest": lambda: RandomForestClassifier(n_estimators=100, n_jobs=-1, random_state=SEED),
     },
 }
 OUT_PATH = Path("outputs/results/curvas_aprendizado/curvas_aprendizado.csv")

@@ -137,7 +137,7 @@ def main():
 
     print("\n🧠 Treinando Random Forest...")
     rf = RandomForestClassifier(
-        n_estimators=300, max_depth=None, random_state=RANDOM_SEED, n_jobs=-1
+        n_estimators=100, max_depth=None, random_state=RANDOM_SEED, n_jobs=-1
     )
     rf.fit(X_train, y_train)
 
