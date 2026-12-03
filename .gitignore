@@ -37,3 +37,25 @@ outputs/
 # OS
 .DS_Store
 Thumbs.db
+
+# Artefatos de compilação do LaTeX
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.lof
+*.lot
+
+# Metadados do Windows/WSL
+*:Zone.Identifier
+
+# Pacotes de figuras (as figuras ficam soltas em docs/artigo/figuras/)
+docs/artigo/*.zip
+
+# Revisões recebidas por e-mail (não fazem parte do repositório)
+docs/artigo/*_revisao*.pdf
