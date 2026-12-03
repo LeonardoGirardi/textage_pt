@@ -10,8 +10,9 @@ testes.
 
 Diferença importante em relação ao B2W: lá a amostra era extremamente
 desbalanceada (~360 menores contra ~120 mil maiores, 0,3%). Aqui já é bem
-mais equilibrado por natureza (~39% maior / 61% menor) — pedido do Leo
-(22/09/2026) pra "ver se dá pra fazer com um dataset mais equilibrado".
+mais equilibrado por natureza (~39% maior / 61% menor), o que permitiu
+verificar, em 22/09/2026, se o teste se sustenta com um conjunto mais
+equilibrado.
 Mesmo assim, mantém os dois experimentos (natural + balanceado) pra
 comparar direto com o resultado do B2W.
 

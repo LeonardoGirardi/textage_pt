@@ -854,7 +854,7 @@ def secao_experimentos(d):
     # 6.14 fala
     fa = d["fala"]
     h2("6.14 Isolando a modalidade: só fala espontânea")
-    p("<b>Pergunta (sugestão do autor):</b> CHILDES-PT (crianças) e C-ORAL-BRASIL (adultos) são as duas fontes de "
+    p("<b>Pergunta (proposta neste trabalho):</b> CHILDES-PT (crianças) e C-ORAL-BRASIL (adultos) são as duas fontes de "
       "fala. Comparando fala com fala, o modelo generaliza melhor? <b>Método</b> "
       "(<font name='DJM'>scripts/exploratorio/experimento_fala_informal.py</font>): treina só com C-ORAL e testa no CHILDES "
       "(não visto no treino), com e sem balancear o C-ORAL (que é 98% adulto).")
@@ -983,7 +983,7 @@ def secao_reducao_essay(d):
 
 
 def secao_discussao_essay(d):
-    """Seção 7: leitura do autor sobre o Essay-BR, deixada em aberto."""
+    """Seção 7: a leitura deste trabalho sobre o Essay-BR, deixada em aberto."""
     h1("7. Discussão em aberto: o papel do Essay-BR")
     p("Esta seção registra a minha leitura dos testes das Seções 6.15 e 6.16. Ela não fecha uma decisão: a escolha "
       "sobre o Essay-BR fica para ser discutida com o orientador, e o dataset principal segue inalterado até lá.")

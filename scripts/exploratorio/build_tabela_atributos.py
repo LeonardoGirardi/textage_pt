@@ -2,7 +2,7 @@
 scripts/exploratorio/build_tabela_atributos.py
 
 Consolida as métricas atuais do dataset TextAge-PT num único Excel
-organizado por abas — pedido do Leo pra manter tudo num lugar só.
+organizado por abas, para manter todas as métricas num lugar só.
 
 Lê os números direto dos artefatos do pipeline (nunca hardcoded), então
 basta rodar de novo depois de qualquer reprocessamento — sem precisar

@@ -7,7 +7,7 @@ validação), só que aqui o classificador é o Random Forest sobre ATRIBUTOS
 LINGUÍSTICOS (src/modeling/train_classifiers_features.py), não TF-IDF+NB.
 
 AINDA NÃO FOI RODADO — escrito em 22/09/2026 pra não perder o plano do
-teste (pedido do Leo), fica pronto pra rodar quando quiser.
+teste; fica pronto pra rodar quando quiser.
 
 Por que vale a pena, mesmo o Random Forest tendo F1 macro menor que o
 TF-IDF+NB no teste comum (0.8605 vs 0.8883 — ver

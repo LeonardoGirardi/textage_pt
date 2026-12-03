@@ -1,13 +1,14 @@
-# Fundamentação dos atributos e decisões metodológicas — notas de trabalho
+# Notas de metodologia: fundamentação dos atributos e das decisões
 
-Anotação informal, não é texto pronto pro artigo. Serve pra registrar de onde
-saiu a ideia de cada atributo/decisão, o que já tem embasamento sólido, o que
-é heurística (e até que ponto), e os bugs encontrados/corrigidos ao longo do
-caminho — pra quando for escrever Metodologia/Resultados/Limitações de
-verdade, não precisar reconstituir de memória.
+Registro da fundamentação de cada atributo e de cada decisão metodológica:
+de onde saiu a ideia, o que tem embasamento na literatura, o que é
+heurística (e até que ponto) e os erros encontrados e corrigidos ao longo
+do caminho. Serve de base para as seções de metodologia, resultados e
+limitações do artigo, e para auditar qualquer escolha depois.
 
-Atualizado pela primeira vez em 13/08/2026, numa rodada de auditoria pedida
-pelo Leo ("evitar fazer algo sem embasamento na literatura").
+A primeira revisão completa é de 13/08/2026, numa auditoria conduzida com um
+critério único: não adotar nenhum atributo ou decisão sem embasamento na
+literatura.
 
 ---
 
@@ -36,8 +37,8 @@ linhas vêm do mesmo autor/documento. Mas dá pra fortalecer citando:
 ## 3. Avaliação de atributos (`src/features/evaluate_features.py`)
 
 A ideia (correlação com idade real dentro de cada fonte + matriz de
-correlação feature×feature pra achar redundância) surgiu direto do pedido
-do Leo/orientador de "achar o máximo de atributos e avaliar o que serve".
+correlação feature×feature pra achar redundância) vem do objetivo, acertado
+com o orientador, de levantar o máximo de atributos e avaliar quais servem.
 Não é uma técnica exótica — é a abordagem clássica de seleção de atributos
 por filtro (correlação com o alvo + eliminação de redundância). Citação de
 referência, se quiser formalizar:
@@ -165,8 +166,8 @@ e também presente em trabalhos de profiling baseados em n-gramas de POS
 
 `past_tense_ratio`, `present_tense_ratio`, `future_tense_ratio` — direto do
 achado de **Pennebaker & Stone (2003)**: mais futuro / menos passado com o
-aumento da idade. Isso foi pedido explícito do orientador (via Leo) e
-tratado como hipótese a testar, não premissa.
+aumento da idade. Isso foi pedido explícito do orientador e tratado como
+hipótese a testar, não premissa.
 
 **Nuance importante que só ficou clara depois de rodar `evaluate_features.py`
 e olhar os números com calma**: o teste justo da hipótese do Pennebaker é
@@ -191,8 +192,8 @@ texto do artigo.
 ## 7. Changelog de bugs corrigidos
 
 - **13/08/2026** — `flesch_reading_ease_pt`: intercepto 206.835 → 248.835
-  (ver item 5 acima). Confirmado com fonte antes de corrigir, conforme
-  pedido do Leo.
+  (ver item 5 acima). Confirmado na fonte antes de corrigir, seguindo o
+  critério de não mudar uma fórmula sem conferir a referência.
 
 ## 8. Pendências / decisões em aberto
 

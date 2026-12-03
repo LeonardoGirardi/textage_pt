@@ -1,7 +1,7 @@
 """
 scripts/exploratorio/experimento_fala_informal.py
 
-Teste sugerido pelo Leo (22/09/2026): CHILDES-PT e C-ORAL-BRASIL são as
+Teste proposto em 22/09/2026: CHILDES-PT e C-ORAL-BRASIL são as
 ÚNICAS duas fontes de FALA ESPONTÂNEA/informal do dataset (as outras 4 são
 texto escrito — review, redação). Não é um par perfeitamente controlado
 (metodologia de coleta e tópico diferem — criança brincando vs. adulto em
