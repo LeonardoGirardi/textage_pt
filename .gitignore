@@ -1,25 +1,21 @@
 # Ambiente virtual
 .venv/
 
-# Dados — pesados demais para o GitHub
-data/raw/
-data/processed/
-data/final/
-data/final_v1_6fontes/
-data/final_v2_9fontes/
-data/variantes/
+# Dados — NUNCA versionar nada sob data/
+#
+# Cada fonte do conjunto tem licença e termos de uso próprios, e por isso o
+# conjunto é distribuído só por manifesto de hashes SHA-256 (ver LICENSE e
+# github.com/LeonardoGirardi/Class-Etaria-PT-BR). A regra é a pasta inteira,
+# e não uma lista de subpastas: uma pasta nova (um backup de versão, uma
+# exportação) ficaria de fora da lista e entraria no commit sem ninguém
+# perceber, levando texto das fontes com ela.
+data/
 
 # Caches
 __pycache__/
 *.pyc
 .cache/
 *.egg-info/
-
-# Repositório clonado pelo script
-data/raw/essay_br_repo/
-
-# Léxicos externos baixados localmente (não versionar — licença/tamanho)
-data/lexicons/
 
 # Outputs gerados
 outputs/
