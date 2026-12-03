@@ -1,0 +1,62 @@
+# TextAge-PT — dependências de execução
+#
+# Python 3.12 (referência). O conjunto abaixo também funciona em 3.11, 3.13 e
+# 3.14: scikit-learn, NumPy e SciPy exigem >= 3.11 e o spaCy exige < 3.15.
+#
+# Instalação:
+#     python3.12 -m venv .venv && source .venv/bin/activate
+#     pip install -r requirements.txt
+#     python -m spacy download pt_core_news_sm   # modelo 3.8.0, pareado com o spaCy 3.8.x
+#     python -c "import nltk; nltk.download('stopwords'); nltk.download('punkt')"
+#
+# Sobre as versões fixadas: a única registrada no artigo é o scikit-learn
+# 1.8.0 (Seção 6.1 — os quatro algoritmos clássicos usam os valores padrão
+# dessa versão, e trocá-la pode mudar os números das Tabelas 7 a 11). As
+# demais são a versão corrente de cada pacote em 10/12/2025, data em que o
+# scikit-learn 1.8.0 foi lançado e que marca o início do ambiente deste
+# trabalho; não foram lidas de um `pip freeze` do ambiente original. Se você
+# tem esse ambiente à mão, vale conferir e substituir.
+
+# --- Dados e numérico ---
+numpy==2.3.5
+pandas==2.3.3
+scipy==1.16.3
+pyarrow==22.0.0          # leitura/escrita dos .parquet intermediários
+
+# --- Modelos clássicos ---
+scikit-learn==1.8.0      # versão do artigo: NÃO trocar sem refazer as tabelas
+
+# --- PLN ---
+spacy==3.8.11            # contagem de tokens reais, classes gramaticais, tempo verbal
+nltk==3.9.2              # lista de stopwords em português
+pylangacq==0.19.1        # leitura das transcrições no formato CHAT (CHILDES-PT)
+pyspellchecker==0.8.4    # taxa de palavras fora do dicionário (atributo oov_rate)
+langdetect==1.0.9        # filtro de idioma, testado e desativado após auditoria
+
+# --- Configuração ---
+PyYAML==6.0.3            # configs/config.yaml
+
+# --- Figuras e relatórios ---
+matplotlib==3.10.7       # figuras do artigo e todos os gráficos
+pillow==12.0.0           # montagem de imagens nos relatórios
+reportlab==4.4.5         # relatórios em PDF de scripts/exploratorio/
+openpyxl==3.1.5          # tabela de métricas em .xlsx
+
+# --- Coleta ---
+pypdf==6.4.1             # Discurso & Gramática e Olimpíada (PDF)
+requests==2.32.5         # download das fontes
+
+# --- Transformer (BERTimbau) ---
+# Em GPU, instale o torch pelo índice da sua plataforma antes deste arquivo
+# (ex.: --index-url https://download.pytorch.org/whl/rocm6.2 para AMD). A
+# alternativa é notebooks/finetune_transformer_colab.ipynb, no Colab.
+torch==2.9.1
+transformers==4.57.3
+accelerate==1.12.0       # dependência do Trainer
+datasets==4.4.1          # dependência do Trainer
+
+# O setup.sh original também instalava seaborn, wordcloud, plotly, tqdm,
+# python-dotenv, beautifulsoup4, lxml, regex, unidecode,
+# youtube-transcript-api, jupyter e ipykernel. Nenhum deles é importado por
+# src/ ou scripts/, então ficaram fora. Para abrir o notebook localmente:
+#     pip install jupyter ipykernel

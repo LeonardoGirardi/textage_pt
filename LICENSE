@@ -1,0 +1,51 @@
+MIT License
+
+Copyright (c) 2026 Leonardo Girardi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+## Abrangência desta licença
+
+A licença MIT acima cobre **apenas o código e a documentação deste
+repositório** (`src/`, `scripts/`, `configs/`, `notebooks/`, `docs/`) e os
+arquivos do artigo de autoria própria.
+
+Ela **não cobre**:
+
+- **Os textos das fontes originais.** Cada fonte do conjunto de dados
+  (CHILDES-PT, B2W-Reviews01, C-ORAL-BRASIL, Discurso & Gramática, PEUL/Censo
+  1980, SP2010, Olimpíada de Língua Portuguesa, Redações do 5º ano/PROPOR
+  2024) tem licença e termos de uso próprios, definidos por quem a publicou.
+  É por isso que nenhum texto das fontes é versionado aqui e que o conjunto
+  é distribuído por manifesto de hashes SHA-256, para reconstrução local a
+  partir das fontes:
+  https://github.com/LeonardoGirardi/Class-Etaria-PT-BR
+  Quem reconstrói o conjunto fica sujeito aos termos de cada fonte.
+
+- **Os léxicos externos** baixados pelo pipeline (por exemplo o OpLexicon),
+  que mantêm as licenças de seus autores.
+
+- **Os pacotes de terceiros** listados em `requirements.txt`, cada um com a
+  sua própria licença.
+
+- **O template do SBC** (`sbc-template.sty`, `sbc.bst`, `caption2.sty`, em
+  `docs/artigo/`), de autoria da Sociedade Brasileira de Computação e de
+  terceiros.
