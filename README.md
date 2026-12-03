@@ -293,7 +293,8 @@ ficou mais difícil de resolver pela fonte, o F1 caiu e a generalização subiu.
 
 ## Citação
 
-```b@misc{leal2026menoridade,
+```bibtex
+@misc{leal2026menoridade,
   author       = {Leonardo Girardi Leal},
   title        = {Classifica\c{c}\~ao de Menoridade a partir de Texto em
                   Portugu\^es Brasileiro: Constru\c{c}\~ao e Avalia\c{c}\~ao
@@ -303,7 +304,6 @@ ficou mais difícil de resolver pela fonte, o F1 caiu e a generalização subiu.
                   Campus Palmas, PR, Brasil},
   year         = {2026},
   note         = {Orientador: Aldo Marcelo Paim}
-}aim}
 }
 ```
 
