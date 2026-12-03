@@ -20,7 +20,7 @@ aprendeu idade.**
 
 Com todas as oito fontes no treino, o BERTimbau alcança **F1 macro de 0,79**.
 O mesmo modelo, avaliado em uma fonte que não viu no treino, fica em **0,51**.
-Nesse protocolo, as nove configurações testadas ficam numa faixa de **0,40 a
+Nesse protocolo, oito das nove configurações testadas ficam numa faixa de **0,40 a
 0,53** — contra um nível de acaso de 0,50. A melhor delas é o SVM linear sobre
 TF-IDF, com 0,53.
 
@@ -293,18 +293,17 @@ ficou mais difícil de resolver pela fonte, o F1 caiu e a generalização subiu.
 
 ## Citação
 
-```bibtex
-@mastersthesis{leal2026menoridade,
+```b@misc{leal2026menoridade,
   author       = {Leonardo Girardi Leal},
   title        = {Classifica\c{c}\~ao de Menoridade a partir de Texto em
                   Portugu\^es Brasileiro: Constru\c{c}\~ao e Avalia\c{c}\~ao
                   de Conjunto de Dados},
-  school       = {Instituto Federal do Paran\'a (IFPR), Campus Palmas},
-  type         = {Trabalho de Conclus\~ao de Curso},
-  address      = {Palmas, PR, Brasil},
+  howpublished = {Trabalho de Conclus\~ao de Curso (Bacharelado em Sistemas
+                  de Informa\c{c}\~ao), Instituto Federal do Paran\'a (IFPR),
+                  Campus Palmas, PR, Brasil},
   year         = {2026},
-  note         = {Bacharelado em Sistemas de Informa\c{c}\~ao.
-                  Orientador: Aldo Marcelo Paim}
+  note         = {Orientador: Aldo Marcelo Paim}
+}aim}
 }
 ```
 
