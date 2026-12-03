@@ -33,7 +33,7 @@ sources:
     url: "https://www.kaggle.com/datasets/moesiof/portuguese-narrative-essays"
 
   # essay_br: fora desde a v0.3.0 (19/10/2026; ver docs/dataset_v2.md e
-  # scripts/testar_sem_essay_ptpt.py). Coletor e CSV processado continuam.
+  # scripts/exploratorio/testar_sem_essay_ptpt.py). Coletor e CSV processado continuam.
   #   type: "written", age_range: [15, 15], underage: true
   #   raw_path: "data/raw/essay_br_repo/", processed_path: "data/processed/essay_br.csv"
   #   url: "https://github.com/lplnufpi/essay-br"
@@ -113,7 +113,7 @@ sources:
 # Tetos por fonte × classe, aplicados em build_and_explore.py DEPOIS da
 # limpeza (contagens exatas), por amostragem aleatória com a seed do split.
 # Fonte/classe ausente = sem teto. v0.3.0 (19/10/2026, config C de
-# scripts/testar_sem_essay_ptpt.py): sem o Essay-BR e o PT-PT, o lado menor
+# scripts/exploratorio/testar_sem_essay_ptpt.py): sem o Essay-BR e o PT-PT, o lado menor
 # caiu para ~41 mil; as 4 fontes de maiores recebem o mesmo teto, no nível
 # que iguala as classes. Tetos da v0.2.0: Essay-BR menor 10.000; B2W 30.000,
 # C-ORAL 13.000, PEUL 9.000 e SP2010 9.000 do lado maior.
@@ -130,7 +130,7 @@ cleaning:
   # Critério único, aplicado do início ao fim do pipeline (clean_text.py e
   # src/modeling/tokenize_for_model.py) — unificado a pedido do orientador
   # em 18/09/2026. O valor de max=100 foi calibrado empiricamente em
-  # scripts/testar_limiar_tokens.py (testado contra 120: diferença
+  # scripts/exploratorio/testar_limiar_tokens.py (testado contra 120: diferença
   # desprezível, ~720 entradas).
   min_sentence_length: 3
   max_sentence_length: 100

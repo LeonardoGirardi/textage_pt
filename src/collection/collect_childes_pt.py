@@ -36,7 +36,7 @@ MAX_AGE_YEARS = 12
 # (Santos, PereiraFreitas, CCF). O corpus vem do 2º campo do @ID. Os
 # corpora brasileiros entram inteiros: o corte de 27 mil da v0.2.0 (que
 # amostrava os dois países juntos) saiu. Teste da decisão em
-# scripts/testar_sem_essay_ptpt.py.
+# scripts/exploratorio/testar_sem_essay_ptpt.py.
 CORPORA_PTPT = {"Santos", "PereiraFreitas", "CCF"}
 
 # Regex para o cabeçalho @ID do CHAT: ex. "@ID: pt|corpus|CHI|2;06.11|female|..."

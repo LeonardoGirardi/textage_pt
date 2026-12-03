@@ -3,7 +3,7 @@
 **Teste exploratório, feito em 24/09/2026. O dataset oficial não foi alterado:** as variantes são montadas em
 memória pelo script, e `configs/config.yaml`, `build_and_explore.py` e `data/final/` continuam como estavam.
 
-- Script: `scripts/testar_olimpiada_sem_essay_br.py`
+- Script: `scripts/exploratorio/testar_olimpiada_sem_essay_br.py`
 - Resultado: `outputs/results/olimpiada/olimpiada_sem_essay_br.{txt,csv}` (git-ignored; regenerar com o script)
 - Coletor: `src/collection/collect_olimpiada.py` → `data/processed/olimpiada.csv` (engatilhado, fora do build)
 
@@ -41,12 +41,13 @@ séries. As séries por categoria estão escritas na apresentação de cada cole
    23 páginas; conferi uma a uma e todas são sumário ou lista de nomes.
 
 Resultado: 18.323 unidades (antes 18.791). Das que entram no teste, 13.095 vão para o treino e 1.062 para a
-validação. Os testes anteriores (`scripts/testar_olimpiada.py`) usaram a versão antiga do arquivo, com
+validação. Os testes anteriores (`scripts/exploratorio/testar_olimpiada.py`) usaram a versão antiga do arquivo, com
 Artigo e sumários.
 
 ## Método
 
-Mesmo protocolo de `testar_olimpiada.py` e `testar_fala_adulta_nova.py`:
+Mesmo protocolo de `scripts/exploratorio/testar_olimpiada.py` e
+`scripts/exploratorio/testar_fala_adulta_nova.py`:
 
 - **Representação:** TF-IDF com 50.000 features e n-gramas (1, 2), com os 4 algoritmos (Naive Bayes, Regressão
   Logística, SVM linear e Random Forest).
@@ -127,5 +128,5 @@ A decisão sobre o dataset oficial fica com Leonardo e o orientador.
 
 ```bash
 python src/collection/collect_olimpiada.py         # regenera data/processed/olimpiada.csv
-python scripts/testar_olimpiada_sem_essay_br.py    # ~14 min em CPU
+python scripts/exploratorio/testar_olimpiada_sem_essay_br.py    # ~14 min em CPU
 ```

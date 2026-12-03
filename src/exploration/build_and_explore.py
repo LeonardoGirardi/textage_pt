@@ -177,7 +177,7 @@ def save_dataset(df: pd.DataFrame, config: dict):
 # ---------------------------------------------------------------------------
 
 def eda(df: pd.DataFrame):
-    """Imprime estatísticas exploratórias (gráficos: scripts/gerar_graficos.py)."""
+    """Imprime estatísticas exploratórias (gráficos: scripts/exploratorio/gerar_graficos.py)."""
 
     print("\n" + "=" * 55)
     print("  ANÁLISE EXPLORATÓRIA — TextAge-PT")
@@ -226,7 +226,7 @@ def eda(df: pd.DataFrame):
             unique = len(set(words))
             print(f"  {tag:15s}: {len(words):>10,} palavras | {unique:>8,} únicas | ratio {unique/len(words):.3f}")
 
-    print("\n(gráficos do dataset: python scripts/gerar_graficos.py -> outputs/plots/dataset/)")
+    print("\n(gráficos do dataset: python scripts/exploratorio/gerar_graficos.py -> outputs/plots/dataset/)")
 
 
 
@@ -241,7 +241,7 @@ def feature_eda(df: pd.DataFrame) -> pd.DataFrame:
     do artigo (na linha de schler:2006 / pennebaker:2003 / rangel:2013).
 
     Retorna a tabela de médias por classe (também impressa no console);
-    o gráfico fica em scripts/gerar_graficos.py.
+    o gráfico fica em scripts/exploratorio/gerar_graficos.py.
     """
     # is_numeric_dtype também é True para bool — verifica bool primeiro e
     # exclui, senão as colunas booleanas entram duplicadas na lista.
@@ -315,7 +315,7 @@ if __name__ == "__main__":
     df = df.drop(columns=["age"])
 
     # Persiste o relatório de limpeza — antes só ia pro console e se perdia
-    # a cada rerun (build_tabela_atributos.py, por exemplo, tinha os números
+    # a cada rerun (scripts/exploratorio/build_tabela_atributos.py, por exemplo, tinha os números
     # fixos de uma execução específica porque não havia de onde lê-los).
     report_path = Path("outputs/results/dataset/relatorio_limpeza.json")
     report_path.parent.mkdir(parents=True, exist_ok=True)

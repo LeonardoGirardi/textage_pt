@@ -2,8 +2,8 @@
 src/avaliacao.py
 
 Funções e constantes de avaliação compartilhadas por mais de um script de
-scripts/. Ficavam em scripts/testar_fala_adulta_nova.py e em
-scripts/testar_tfidf_vocab_compartilhado.py, de onde os outros scripts as
+scripts/. Ficavam em scripts/exploratorio/testar_fala_adulta_nova.py e em
+scripts/artigo/testar_tfidf_vocab_compartilhado.py, de onde os outros scripts as
 importavam; foram movidas para cá, sem nenhuma mudança de comportamento,
 para que os scripts de scripts/artigo/ e de scripts/exploratorio/ possam
 compartilhá-las.

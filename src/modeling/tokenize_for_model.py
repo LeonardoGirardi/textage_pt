@@ -29,7 +29,7 @@ Duas colunas de texto ficam disponíveis nos arquivos finais de modelagem:
                     vocabulário mais limpo.
 
 Limiar de comprimento calibrado empiricamente (ver
-scripts/testar_limiar_tokens.py): mínimo 3 tokens (igual à seção 6.3),
+scripts/exploratorio/testar_limiar_tokens.py): mínimo 3 tokens (igual à seção 6.3),
 máximo 100 — testado contra 120 e a diferença era desprezível (720
 entradas no total, 14 no CHILDES-PT), então ficou o valor mais simples.
 Achado documentado: o CHILDES-PT perde ~22,6% das entradas nesse filtro

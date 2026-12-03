@@ -22,7 +22,7 @@ textual (review de produto) — as outras três fontes têm gênero
 confundido com classe por construção (ver leave-one-source-out em
 outputs/results/tfidf_naive_bayes/). Manter esses casos permite, pela primeira vez, testar
 sinal de idade sem esse confundimento (ver
-scripts/experimento_b2w_idade_real.py).
+scripts/artigo/experimento_b2w_idade_real.py).
 
 Corte de balanceamento (19/09/2026, pedido do orientador): com a entrada
 do C-ORAL-BRASIL, o B2W sozinho já era 48% do dataset e quase todo maior
@@ -31,7 +31,7 @@ de idade — isso empurrava o dataset geral pra ainda mais desbalanceado
 reprodutível) só a maioria (age >= 18); os 354 casos reais de <18 anos
 são mantidos INTEGRALMENTE (são raros e são a única evidência do projeto
 livre do confundimento fonte×classe — não faz sentido descartar nenhum).
-Ver scripts/testar_peso_b2w_menor.py para o experimento equivalente por
+Ver scripts/exploratorio/testar_peso_b2w_menor.py para o experimento equivalente por
 peso amostral em vez de corte, se for comparar as duas abordagens.
 
 Corte de balanceamento (22/09/2026, pedido do orientador): teto reduzido

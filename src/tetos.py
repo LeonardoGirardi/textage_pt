@@ -2,8 +2,8 @@
 src/tetos.py
 
 Tetos por fonte × classe e avaliação das configurações. O código estava em
-scripts/testar_tetos.py, de onde scripts/testar_sem_essay_ptpt.py e
-scripts/experimento_modalidade_escrita.py o importavam; foi movido para cá,
+scripts/artigo/testar_tetos.py, de onde scripts/exploratorio/testar_sem_essay_ptpt.py e
+scripts/exploratorio/experimento_modalidade_escrita.py o importavam; foi movido para cá,
 sem nenhuma mudança de comportamento, para que os scripts de scripts/artigo/
 e de scripts/exploratorio/ possam compartilhá-lo.
 
@@ -19,7 +19,7 @@ PART e P são globais DESTE módulo de propósito: avaliar() as lê, e
 scripts/artigo/testar_tetos.py (--particao) e
 scripts/exploratorio/testar_sem_essay_ptpt.py as reescrevem aqui antes de
 chamar avaliar(), como já faziam quando tudo morava no script. O mesmo vale
-para ALGORITMOS, que testar_sem_essay_ptpt.py troca para a variante com pesos.
+para ALGORITMOS, que o testar_sem_essay_ptpt.py troca para a variante com pesos.
 
 Quem usa:
   scripts/artigo/testar_tetos.py                       (Tabela 8 do artigo)

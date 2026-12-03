@@ -19,7 +19,7 @@ Pré-requisitos:
     pip install transformers accelerate
 
 Uso:
-    python scripts/check_gpu.py                 # confirma que a GPU aparece antes
+    python scripts/exploratorio/check_gpu.py                 # confirma que a GPU aparece antes
     python src/modeling/train_transformer_local.py                          # smoke test
     python src/modeling/train_transformer_local.py --completo               # treino completo
     python src/modeling/train_transformer_local.py --completo --batch 16 --grad-accum 2   # GPU de 8 GB
@@ -136,7 +136,7 @@ def main():
         print(f"Dispositivo: {torch.cuda.get_device_name(0)}")
     else:
         print("⚠️  Nenhuma GPU detectada — isso vai ser MUITO lento em CPU. Rode")
-        print("   scripts/check_gpu.py primeiro pra diagnosticar antes de continuar.")
+        print("   scripts/exploratorio/check_gpu.py primeiro pra diagnosticar antes de continuar.")
 
     print("\n📂 Carregando splits...")
     train = pd.read_csv("data/final/textage_pt_train.csv", low_memory=False)
@@ -183,7 +183,7 @@ def main():
         load_best_model_at_end=True,
         metric_for_best_model="f1_macro",
         fp16=torch.cuda.is_available(),
-        logging_steps=10,  # denso o bastante p/ curva de loss (scripts/gerar_graficos.py)
+        logging_steps=10,  # denso o bastante p/ curva de loss (scripts/exploratorio/gerar_graficos.py)
         report_to="none",
     )
 
@@ -200,7 +200,7 @@ def main():
 
     print("\n🚀 Treinando...")
     trainer.train()
-    # histórico de loss/métricas por passo (curva em scripts/gerar_graficos.py), antes da avaliação final — o
+    # histórico de loss/métricas por passo (curva em scripts/exploratorio/gerar_graficos.py), antes da avaliação final — o
     # checkpoint guardado é o da melhor época, e o trainer_state dele não tem as épocas seguintes
     historico = [h for h in trainer.state.log_history if "loss" in h or "eval_loss" in h]
 

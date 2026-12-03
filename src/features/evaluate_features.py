@@ -27,7 +27,7 @@ qual classificador é treinado em cima):
   - matriz_correlacao_atributos.csv
   - atributos_redundantes.csv (só os pares acima do limiar)
   - correlacao_classe_underage.csv
-Gráficos: scripts/gerar_graficos.py lê esses CSVs e desenha em
+Gráficos: scripts/exploratorio/gerar_graficos.py lê esses CSVs e desenha em
 outputs/plots/dataset/.
 
 Leitura dos resultados: correlação aqui é EVIDÊNCIA, não decisão automática.

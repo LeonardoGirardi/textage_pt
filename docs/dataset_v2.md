@@ -15,7 +15,7 @@ fontes) está guardada em:
 | `configs/config.yaml` | Fontes `olimpiada` (só Poema, Memórias e Crônica), `peul_censo1980` e `sp2010`; bloco `source_caps`; `split.stratify_by_source: true`; versão 0.2.0 |
 | `src/exploration/build_and_explore.py` | Carrega **só as fontes listadas no config**. Antes lia todo `data/processed/*.csv`, e com isso o MuPe e o NURC-Recife entrariam sem ninguém decidir. Também aplica o filtro de categorias da Olimpíada e os tetos por fonte × classe depois da limpeza |
 | `src/modeling/split_data.py` | Estratifica o split por **fonte × classe**. Antes estratificava só por classe. O relatório agora mostra menor/total por fonte em cada partição |
-| `scripts/avaliar_dataset_oficial.py` | Novo. Avalia qualquer versão com o mesmo protocolo: F1 na validação e no teste, acerto por fonte no teste e LOSO de todas as fontes |
+| `scripts/artigo/avaliar_dataset_oficial.py` | Novo. Avalia qualquer versão com o mesmo protocolo: F1 na validação e no teste, acerto por fonte no teste e LOSO de todas as fontes |
 
 ## Composição
 
@@ -42,7 +42,7 @@ dentro de cada classe:
 O critério foi uma escolha feita na montagem da v2, não um requisito do projeto. Para rever, basta mudar
 `source_caps` no `configs/config.yaml` e rodar o build de novo (~2 min).
 
-**Teste dos tetos (`scripts/testar_tetos.py`, 24/09/2026):** o critério foi comparado com quatro
+**Teste dos tetos (`scripts/artigo/testar_tetos.py`, 24/09/2026):** o critério foi comparado com quatro
 alternativas. O protocolo foi o seguinte:
 
 - o split é feito uma vez, sobre os dados sem tetos;
@@ -68,7 +68,7 @@ Média dos 3 algoritmos:
 - **Recomendação: manter A** (decisão tomada em 27/09, após o teste com 5 splits abaixo). Tem o melhor D&amp;G (idade dentro do mesmo gênero), o melhor CHILDES e o maior F1
   entre as configurações balanceadas.
 
-**Teste dos tetos com 5 splits (`scripts/testar_tetos.py --seeds 42 1 2 3 4`, 27/09/2026):** o dataset é
+**Teste dos tetos com 5 splits (`scripts/artigo/testar_tetos.py --seeds 42 1 2 3 4`, 27/09/2026):** o dataset é
 montado uma vez, e o split e os sorteios dos tetos são refeitos em cada seed. A seed 42 reproduz exatamente
 a tabela acima. Resultados em `outputs/results/tetos/tetos_seeds.*` e gráficos em `outputs/plots/tetos/*_seeds.png`.
 
@@ -92,7 +92,7 @@ Diferença para a A **no mesmo split** (média dos 3 algoritmos; entre parêntes
 - **Decisão (27/09/2026): fica a A.** O ganho médio das outras configurações no LOSO (~1 ponto) é pequeno e
   custa D&amp;G. Os tetos da v0.2.0 em `configs/config.yaml` não mudam.
 
-**Teste dos tetos na validação (`scripts/testar_tetos.py --seeds 42 1 2 3 4 --particao val`, 18/10/2026):** os
+**Teste dos tetos na validação (`scripts/artigo/testar_tetos.py --seeds 42 1 2 3 4 --particao val`, 18/10/2026):** os
 testes acima mediram F1, D&G e PEUL no **teste**, o que deixava o teste entrar na escolha dos tetos. Este teste
 repete os mesmos 5 splits medindo essas métricas na **validação**. Os resultados estão em
 `outputs/results/tetos/tetos_seeds_val.*`. Diferença para a A no mesmo split (média; mínimo e máximo):
@@ -122,7 +122,7 @@ com ~700 frases. **Nenhum grupo aparece em mais de uma partição.**
 
 ## Resultados: v1 × v2
 
-Os números vêm de `scripts/avaliar_dataset_oficial.py`, com TF-IDF (50 mil features, n-gramas 1–2) e o split
+Os números vêm de `scripts/artigo/avaliar_dataset_oficial.py`, com TF-IDF (50 mil features, n-gramas 1–2) e o split
 salvo de cada versão, sem rebalancear. Os resultados estão em `outputs/results/dataset_oficial/` e os
 gráficos, em `outputs/plots/dataset_oficial/`.
 
@@ -174,10 +174,10 @@ resultados da v1 continuam em `outputs/results_v1_6fontes/` e os gráficos novos
 
 - **Transformer:** feito. Só o BERTimbau é avaliado (treinado na v2, com acerto no PEUL e no D&amp;G); o
   mDeBERTa ficou fora do escopo.
-- **Relatório principal** (`relatorio_textage_pt.pdf`, `scripts/gerar_relatorio_pdf.py`): o texto descreve a
+- **Relatório principal** (`relatorio_textage_pt.pdf`, `scripts/exploratorio/gerar_relatorio_pdf.py`): o texto descreve a
   v1, mas `outputs/results/` agora tem os resultados da v2 (os da v1 estão em `outputs/results_v1_6fontes/`).
   Antes de regenerar esse PDF, é preciso decidir se ele fica como registro da v1 ou passa a descrever a v2.
-  A v2 já tem relatório próprio: `scripts/gerar_relatorio_v2_pdf.py` → `outputs/relatorio/relatorio_dataset_v2.pdf`.
+  A v2 já tem relatório próprio: `scripts/exploratorio/gerar_relatorio_v2_pdf.py` → `outputs/relatorio/relatorio_dataset_v2.pdf`.
 - **Artigo** (`docs/artigo/artigo.tex`): feito. Reescrito para a v2 (9 fontes, 128.790 linhas), com
   Olimpíada, PEUL e SP2010, os tetos e os resultados da v2.
 - **`data/variantes/`** foi exportado a partir da v1. A referência agora é a v2 oficial (`data/final/`).
@@ -187,9 +187,9 @@ resultados da v1 continuam em `outputs/results_v1_6fontes/` e os gráficos novos
 ```bash
 python src/exploration/build_and_explore.py   # ~2 min (spaCy é a etapa mais lenta)
 python src/modeling/split_data.py
-python scripts/avaliar_dataset_oficial.py      # v2 (~8 min)
-python scripts/avaliar_dataset_oficial.py --dados data/final_v1_6fontes --nome v1_6fontes
-python scripts/gerar_graficos.py
+python scripts/artigo/avaliar_dataset_oficial.py      # v2 (~8 min)
+python scripts/artigo/avaliar_dataset_oficial.py --dados data/final_v1_6fontes --nome v1_6fontes
+python scripts/exploratorio/gerar_graficos.py
 ```
 
 ## v0.3.0 (19/10/2026): sem Essay-BR e sem o português europeu do CHILDES
@@ -205,7 +205,7 @@ python scripts/gerar_graficos.py
 - A v0.2.0 está em `data/final_v2_9fontes/`, com resultados e gráficos em `outputs/results_v2_9fontes/` e
   `outputs/plots_v2_9fontes/`.
 
-**Escolha dos tetos (`scripts/testar_sem_essay_ptpt.py`, 5 splits, validação):** sem o Essay-BR e o PT-PT, o lado
+**Escolha dos tetos (`scripts/exploratorio/testar_sem_essay_ptpt.py`, 5 splits, validação):** sem o Essay-BR e o PT-PT, o lado
 menor cai para ~41 mil. Média de NB, RL e SVM:
 
 | Config | F1 | LOSO médio (8 comuns) | D&G | PEUL |
@@ -237,7 +237,7 @@ partição.
 Todos os experimentos do artigo foram rodados de novo na v0.3.0. O BERTimbau (texto original e normalizado,
 treino completo e LOSO) roda no Python do Windows com ROCm.
 
-**Hipótese fala × escrita (`scripts/experimento_modalidade_escrita.py`, 19/10/2026, validação, média de NB, RL e
+**Hipótese fala × escrita (`scripts/exploratorio/experimento_modalidade_escrita.py`, 19/10/2026, validação, média de NB, RL e
 SVM):** as três fontes só escritas avaliadas no LOSO normal, no LOSO subamostrado ao mesmo tamanho e num treino sem
 nenhuma fonte só escrita (só fala e D&G).
 

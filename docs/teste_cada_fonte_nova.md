@@ -4,7 +4,7 @@
 adicionadas em memória pelo script; `configs/config.yaml`, `build_and_explore.py` e `data/final/` continuam
 como estavam.
 
-- Script: `scripts/testar_cada_fonte_nova.py`, cerca de 34 min em CPU.
+- Script: `scripts/exploratorio/testar_cada_fonte_nova.py`, cerca de 34 min em CPU.
 - Resultado: `outputs/results/cada_fonte_nova/cada_fonte_nova.{txt,csv}`. A pasta `outputs/` é git-ignored;
   para ter os arquivos de novo, basta rodar o script.
 
@@ -45,7 +45,8 @@ Detalhes da coleta:
 
 ## Método
 
-É o mesmo protocolo dos testes anteriores (`testar_fala_adulta_nova.py`, `testar_olimpiada*.py`):
+É o mesmo protocolo dos testes anteriores (`scripts/exploratorio/testar_fala_adulta_nova.py`,
+`scripts/exploratorio/testar_olimpiada*.py`):
 
 - TF-IDF com 50.000 features e n-gramas (1, 2), treinado com 4 algoritmos.
 - Fontes novas normalizadas como o `text_model`, com 3 a 100 palavras.
@@ -109,7 +110,7 @@ fala adulta no treino, a fala infantil passa a ser confundida com a de adultos. 
 **Todas juntas:** a média (+0,149) fica praticamente igual à da Olimpíada sozinha (+0,148). O ganho só se
 distribui melhor: C-ORAL sobe +0,30, B2W +0,09 e CHILDES +0,12. Em troca, o F1 de validação cai 0,08.
 
-## Conjunto sugerido (`scripts/testar_conjunto_sugerido.py`)
+## Conjunto sugerido (`scripts/exploratorio/testar_conjunto_sugerido.py`)
 
 Mesmo protocolo, com as combinações apontadas pelo teste fonte a fonte. O script leva cerca de 15 min.
 Resultado: `outputs/results/cada_fonte_nova/conjunto_sugerido.{txt,csv}`.
@@ -149,7 +150,7 @@ A decisão sobre o dataset oficial fica com Leonardo e o orientador.
 
 ## Gráficos
 
-Gerados por `scripts/gerar_graficos.py` → `outputs/plots/fontes_novas/`:
+Gerados por `scripts/exploratorio/gerar_graficos.py` → `outputs/plots/fontes_novas/`:
 
 - `01_ganho_perda_por_fonte.png`: heatmap de ganho (azul) e perda (vermelho) no LOSO de cada fonte original,
   por variante (média dos 4 algoritmos);
@@ -160,7 +161,7 @@ O teste da Olimpíada sem o Essay-BR está em `outputs/plots/olimpiada_sem_essay
 
 ## Variantes exportadas (para outros modelos)
 
-`scripts/exportar_variantes_dataset.py` → `data/variantes/<variante>/{train,val,test}.csv`, com
+`scripts/exploratorio/exportar_variantes_dataset.py` → `data/variantes/<variante>/{train,val,test}.csv`, com
 `data/variantes/LEIAME.md` (composição por fonte e por split). São 9 variantes: `atual`, cada fonte sozinha,
 `mais_olimpiada_peul`, `mais_olimpiada_peul_sp2010` e `mais_todas`. Juntas somam ~250 MB.
 
@@ -174,8 +175,8 @@ O teste da Olimpíada sem o Essay-BR está em `outputs/plots/olimpiada_sem_essay
 
 ```bash
 python src/collection/collect_peul_censo1980.py   # baixa as transcrições públicas e gera data/processed/
-python scripts/testar_cada_fonte_nova.py           # ~34 min em CPU
-python scripts/testar_conjunto_sugerido.py         # ~15 min
-python scripts/gerar_graficos.py                   # gráficos
-python scripts/exportar_variantes_dataset.py       # data/variantes/
+python scripts/exploratorio/testar_cada_fonte_nova.py           # ~34 min em CPU
+python scripts/exploratorio/testar_conjunto_sugerido.py         # ~15 min
+python scripts/exploratorio/gerar_graficos.py                   # gráficos
+python scripts/exploratorio/exportar_variantes_dataset.py       # data/variantes/
 ```
